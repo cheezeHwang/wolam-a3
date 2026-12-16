@@ -1,0 +1,53 @@
+import {addLiving,addLivingMediaWall,addLivingCeiling} from './living.js';
+import {addBedrooms,fitStorage} from './bedrooms.js';
+
+// Place the two display furniture sets within the clear wall faces from each elevation.
+// The architectural envelope, window openings and built-ins use the drawing coordinates directly.
+export function displayFurniture(c,obstacles,fittings){
+  const {isB:B,frontT,ceiling,furniture,shell}=c;
+  const cuts=B?[-2.73,-.42,1.58,4.69]:[-2.61,.76,3.09];
+  const template={...c,cuts,livingX:B?3.135:-.925};
+  function fit(fn,choose){
+    const before=[furniture,ceiling,shell].map(g=>[g,g.children.length]),idx=obstacles.length;
+    const result=fn(template);
+    for(const [group,n] of before){
+      const batches=new Map();
+      for(const obj of group.children.slice(n)){
+        const r=choose(obj.position.x);
+        if(!batches.has(r)){
+          const batch=new c.THREE.Group();
+          batch.scale.set(r.sx,1,r.sz);
+          batch.position.set(r.ox,0,r.oz);
+          group.add(batch);batches.set(r,batch);
+        }
+        batches.get(r).add(obj);
+        if(group===ceiling){
+          obj.position.y-=.25;
+        }else if(obj.position.y>1.95){
+          obj.position.y-=.235;
+        }else if(obj.geometry?.parameters?.height>2.21){
+          obj.scale.y*=.895;obj.position.y*=.895;
+        }
+      }
+    }
+    for(const ob of obstacles.slice(idx)){
+      const r=choose(ob.x);
+      ob.x=r.ox+ob.x*r.sx;ob.w*=r.sx;ob.z=r.oz+ob.z*r.sz;ob.d*=r.sz;ob.movable=true;
+    }
+    return result;
+  }
+  function bounds(left,right,x0,x1,end){
+    const sx=(x1-x0)/(right-left),sz=(end-frontT)/2.60;
+    return {sx,sz,ox:x0-left*sx,oz:frontT+4.18*sz};
+  }
+  const lounge=B?bounds(1.66,4.61,8.72,12.48,3.29):bounds(-2.53,.68,3.60,7.20,3.37);
+  const master=bounds(-5.595,cuts[0]-.075,.11,3.40,3.27);
+  const study=B?bounds(-2.655,-.495,3.60,6.30,3.31):bounds(.835,3.015,7.40,9.80,3.39);
+  const nursery=B?bounds(-.345,1.505,6.42,8.52,3.31):bounds(3.165,5.595,9.92,12.61,3.39);
+  fit(addLiving,()=>lounge);
+  addLivingMediaWall(c);
+  fit(addBedrooms,x=>x<cuts[0]?master:x<cuts[B?1:2]?study:nursery);
+  const start=furniture.children.length;
+  fitStorage(c);if(furniture.children.length>start)fittings.add(...furniture.children.slice(start));
+  return addLivingCeiling(c);
+}
