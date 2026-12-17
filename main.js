@@ -17,7 +17,7 @@ let [dong,floor,line]=unitType(saved.dong,saved.floor,saved.line)
   ?[saved.dong,saved.floor,saved.line].map(Number):[306,10,1];
 let view='home',mode='aerial',type,room='거실',lastPage='home',model=null,version=0;
 let representative=false;
-let isTop=false,auto=false,night=false,overview=false,fan=false,furniture=true;
+let engine=true,isTop=false,auto=false,night=false,overview=false,fan=false,furniture=true;
 let interiorFactory, options;
 const tour = setupTourControls({
   onOptions(next) {
@@ -187,10 +187,16 @@ function switchMode(next,pose){
   $('notice').textContent=site?siteNotice():'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
   all('[data-mode]').forEach(el=>toggle(el,el.dataset.mode===mode));
   if(!site){aerial.reset();return}
-  if(!pose)orbitState(false,false);
-  loadScene('site',mod=>{model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project,pose})});
+  if(!pose)orbitState(location.hash==='#garden',false);
+  loadScene('site',mod=>{model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project,pose,engine})});
 }
 all('[data-mode]').forEach(el=>el.onclick=()=>{if(mode!==el.dataset.mode)switchMode(el.dataset.mode)});
+clicked('engine',()=>{
+  engine=!engine;
+  toggle($('engine'),engine);
+  model?.setEngine(engine);
+  if(engine)toast('303동 앞에 예시 소방차를 표시했습니다.');
+});
 clicked('topView',()=>{orbitState(!isTop,false);model?.setRotate(false);model?.setTop(isTop)});
 clicked('auto',()=>{if(isTop)model?.setTop(false);orbitState(false,!auto);model?.setRotate(auto)});
 clicked('showPins',()=>{
@@ -359,7 +365,7 @@ all('[data-reset]').forEach(el=>el.onclick=()=>{
   if(view==='plan')resetPlan();
   else if(view==='home'&&mode==='aerial')aerial.reset();
   else{
-    if(view==='home'){orbitState(false,false);model?.setRotate(false)}
+    if(view==='home'){orbitState(location.hash==='#garden',false);model?.setRotate(false)}
     if(view==='inside'){overviewUI(false);model?.setOverview(false)}
     model?.reset();
   }
@@ -380,8 +386,14 @@ async function toggleFullscreen(){
 document.addEventListener('fullscreenchange',fullUI);
 clicked('full',toggleFullscreen);
 
-// Shareable initial views for the three approaches and the kitchen comparison.
-if(['#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))switchMode('site');
+// Allow links between different viewpoints in the same tab.
+function siteLink(){
+  if(!['#garden','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))return;
+  if(view==='home')switchMode('site');
+  else{mode='site';navigate('home')}
+}
+siteLink();
+window.addEventListener('hashchange',siteLink);
 if(['#kitchen','#storage','#fridge'].includes(location.hash)){
   navigate('plan');
   if(type!=='55A-H')$('planKitchenOption').value='basic';

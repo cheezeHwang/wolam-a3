@@ -1,10 +1,13 @@
-import {frontages,groundEL,roadX,roadHeight,gradedY,datum,wx,wz,northZ,eastX,northHeight,eastHeight,entranceEL} from './levels.js';
+import {frontages,groundEL,roadX,roadHeight,gradedY,datum,wx,wz,northZ,eastX,northHeight,eastHeight,entranceEL,southRoadEnd} from './levels.js';
 
 // Schematic cuts follow the same directional x/z transects as the terrain mesh.
 // For the inner 308 building the eastward line crosses the outer residential row.
 const eastRows={301:864,302:710,303:552,308:677};
 const westEnd={305:130,306:190,307:203};
 const routes={
+  south:{axis:[957,(957+southRoadEnd)/2,southRoadEnd],at:eastHeight,labels:['주출입구','디에트르 동측','남측 연장부'],
+    summary:'주출입구에서 디에트르 남쪽까지 약 250m를 평탄하게 연결했습니다.',
+    basis:'주출입구 앞 교차로 계획고 55.76m를 남쪽까지 적용한 모델입니다. 연장 구간의 실제 도로 높이는 달라질 수 있습니다.'},
   entrance:{axis:[0,57,91],at:t=>entranceEL(686-t),labels:['동측 교차로','문주','경사로 입구'],
     summary:'도로에서 문주까지 높이 차이는 약 19cm입니다.',
     basis:'구조도 437~439쪽의 문주 지반은 55.95m입니다. 345쪽 경사로는 55.80m에서 약 4.4m 평탄하게 이어지다가 지하 2층 바닥 59.00m까지 올라갑니다. 상부 보행면은 64m입니다.'},
@@ -83,7 +86,7 @@ export function setupSection({selected,apply}){
     $('applyRoad').textContent=lower===active?'닫기':(lower?'서측 도로 66m 가정 적용':'LH 도로 계획고 적용');
   }
   function open(){
-    key=({ '#gate':'entrance', '#decks':'pair306', '#cafe':'pair307', '#north-stair':'north', '#east':'east', '#north':'north' })[location.hash]||String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
+    key=({ '#south':'south', '#fire':'303', '#gate':'entrance', '#decks':'pair306', '#cafe':'pair307', '#north-stair':'north', '#east':'east', '#north':'north' })[location.hash]||String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
     draw();dialog.showModal();dialog.scrollTop=0;
   }
   for(const b of buttons)b.onclick=()=>{key=b.dataset.front;draw()};

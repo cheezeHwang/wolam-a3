@@ -1,4 +1,4 @@
-import {datum,gradedY} from './levels.js';
+import {datum,gradedY,axis,eastX} from './levels.js';
 import * as THREE from 'three';
 import {terrainSize as N,cell,elevations} from './elevation.js';
 
@@ -32,7 +32,8 @@ function coarse(x,z){
 }
 // The local 1.52 m grid is used by both rendering and ray tests.
 // Its outer vertices meet the coarse triangle edges at the original elevation.
-const rx=14,rz=13,step=cell/10,nx=20*rx+1,nz=20*rz+1;
+const rx=14,rz=13,southCells=30,step=cell/10,nx=20*rx+1,nz=10*(rz+southCells)+1;
+export const gridStep=step;
 const local=new Float32Array(nx*nz);
 let grid,lowerRoad;
 export function configureTerrain(lower){
@@ -46,7 +47,7 @@ export function configureTerrain(lower){
 }
 configureTerrain(false);
 export function grade(x,z){
-  if(Math.abs(x)>=rx*cell||Math.abs(z)>=rz*cell)return coarse(x,z);
+  if(Math.abs(x)>=rx*cell||z<=-rz*cell||z>=southCells*cell)return coarse(x,z);
   const i=Math.min(nx-1.000001,x/step+rx*10),j=Math.min(nz-1.000001,z/step+rz*10);
   const u=i%1,v=j%1,k=Math.floor(i)+Math.floor(j)*nx;
   return u+v<=1?local[k]*(1-u-v)+local[k+1]*u+local[k+nx]*v:
@@ -69,7 +70,7 @@ function makeGrid(){
     color.set(h<=waterY-1?0x478285:h>2?0x54714b:h>-12?0x748753:0x8b965f);
     color.multiplyScalar(1+noise+.10*Math.cos(i*.4)*Math.sin(j*.31));
     colors.push(color.r,color.g,color.b);
-    if(i>=half-rx&&i<half+rx&&j>=half-rz&&j<half+rz)continue;
+    if(i>=half-rx&&i<half+rx&&j>=half-rz&&j<half+southCells)continue;
     if(i<N-1&&j<N-1)indices.push(k,k+N,k+1,k+1,k+N,k+N+1);
   }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
@@ -119,6 +120,7 @@ export function addLandscape(group){
   let count=0;
   for(let i=0;i<21500&&count<12500;i++){
     const x=random()*3000-1900,z=random()*3000-1500,h=grade(x,z);
+    if(z>125&&z<465&&Math.abs(x-(eastX(z/axis+550)-372)*axis)<16)continue;
     if((Math.abs(x)<143&&z>-170&&z<340)||inLake(x,z)||h<waterY+1)continue;
     if(h<-11&&random()>.37)continue;
     const s=3+random()*5;

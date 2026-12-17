@@ -12,8 +12,8 @@ export function addCommunity({local,frontage,ribbon,paint,white,warm,charcoal,st
   const leaf=paint(0x547641), lawn=paint(0x8ca458), timber=paint(0xa4805b);
   const clay=paint(0xc27851), teal=paint(0x529593), buff=paint(0xd8b275);
   // Childcare centres 1 and 2. Keep the planted sills continuous at 306.
-  frontage(...point(715,52),3*q,114*unit,64,69,6,true);
-  frontage(...point(772,128),q,152*unit,64,69,9,true);
+  frontage(...point(725,72),3*q,94*unit,64,69,6,true);
+  frontage(...point(772,138),q,132*unit,64,69,9,true);
   frontage(...point(828,204),3*q,112*unit,64,69,6,true);
   // Break the upper edge into planted terraces around the 68.50 spot (408).
   for(const [lo,hi,count] of [[204,230,2],[230,262,2],[262,279,1],[305,318,1],[318,378,3]]){
@@ -24,22 +24,14 @@ export function addCommunity({local,frontage,ribbon,paint,white,warm,charcoal,st
     place(timber,x,y+.44,z,2.22,.14,.58);
     for(const side of [-1,1])place(charcoal,x+.84*side,y+.21,z,.12,.42,.48);
   };
-  // Upper and lower walks terminate at their own level.
-  path([[762,60],[719,76],[676,78],[622,66],[576,48],[576,31]],2.5);
-  path([[678,210],[693,214],[767,226],[802,243],[830,264],[867,292],[877,292]],2.6);
-  path([[805,137],[805,64],[849,41],[965,42],[1010,78]],2.4);
-  path([[805,137],[805,176],[813,184]],2.4);
-  path([[966,46],[970,148],[973,201],[964,264],[942,292],[929,292]],2.9);
-  path([[937,292],[932,312],[966,301],[1020,288],[1090,270]],2.3);
-  path([[957,243],[973,204],[1020,199],[1089,199]],2.1);
-
-  path([[814,292],[831,266]],2.45);
-  path([[745,319],[767,304],[807,292],[814,292]],2.35);
-  path([[893,63],[893,42]],2.65);
-  path([[813,184],[832,185],[847,185]],2.25);
-  path([[973,151],[989,151]],2.45);
+  // Short level connections to the north stair and the cafe landing.
+  path([[764,93],[715,95],[666,88],[613,68],[576,48],[576,31]],2.1);
+  path([[794,244],[830,264],[867,292],[877,292]],2.25);
+  path([[948,271],[938,292],[929,292]],2.2);
+  path([[893,63],[893,44]],2.35);
+  path([[965,149],[989,151]],2.25);
   // Close exposed corners of the landscaped podium.
-  for(const [s,t] of [[772,52],[884,204]]){
+  for(const [s,t] of [[772,72],[884,204]]){
     const edge=at(s,t);
     edge(warm,1.33,2.36,-1.33,2.7,4.92,2.7);
     edge(white,1.34,4.91,-1.35,2.78,.25,2.79);

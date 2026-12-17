@@ -1,5 +1,7 @@
+import {addGarden} from './garden.js';
+import {mapPoint,playgrounds,courts} from './circulation.js';
 import {addCommunity} from './community.js';
-import {datum,axis,wx,wz,storey,firstRise,groundEL,floorEL,westRoad,northRoad,eastRoad,roadX,crossStreets,gates,gateLevel,rampLevel,deckX} from './levels.js';
+import {datum,axis,wx,wz,storey,firstRise,groundEL,floorEL,westRoad,northRoad,eastRoad,eastX,roadX,crossStreets,gates,gateLevel,rampLevel,deckX} from './levels.js';
 import {addLandscape,grade} from './landscape.js';
 import {buildNeighbour} from './neighbour.js';
 import * as THREE from 'three';
@@ -78,10 +80,6 @@ export function buildBlocks(scene, renderer, omit=null) {
       }
     }
   }
-  const border = [[121,137],[210,184],[300,263],[368,331],[430,367],[637,420],[656,447],[645,593],[628,646],[626,886],[571,906],[555,956],[538,968],[451,904],[418,845],[384,773],[290,660],[263,650],[200,670],[176,657],[170,578],[121,553],[110,522],[140,441],[138,394],[94,373],[92,208]];
-
-  ribbon([...border,border[0]],1.2,.06,walk);
-
   for(const [line,width] of [[northRoad,18],[eastRoad,18],[westRoad,21],...crossStreets.map((line,i)=>[line,i===0?9:13])]){
     for(const sign of [-1,1])ribbon(line,1.5,.014,walk,sign*(width/2+.75));
     ribbon(line,width,.024,asphalt);
@@ -111,7 +109,7 @@ export function buildBlocks(scene, renderer, omit=null) {
   for(const [x,z] of [[702,558],[699,637],[687,918],[688,997]]){
     for(let i=-7;i<=7;i++)ribbon([[x+i*3.5,z-6],[x+i*3.5,z+6]],.51,.115,pavingMark);
   }
-  ribbon([[365,360],[393,393],[440,465],[542,551],[559,599],[629,623],[628,761],[601,886],[560,903]],3.7,.03,walk);
+
   function gateway(x,z,y,angle){
     const gate=new THREE.Group();
     gate.position.set(wx(x),y-datum,wz(z));gate.rotation.y=angle;scene.add(gate);
@@ -204,14 +202,6 @@ export function buildBlocks(scene, renderer, omit=null) {
   ribbon([[649,655],[649,755],[649,886],[648,898],[606,927],[606,934]],1.72,.10,walk);
   addCommunity({local,frontage,ribbon,paint,white,warm,charcoal,stone,parapet,roof,walk,
     grass,pavingMark,beds,glazing,trim});
-  ribbon([[151,253],[162,346],[202,359],[257,436],[234,444]],3.0,.045,walk);
-  ribbon([[462,571],[472,642],[504,722],[479,776],[513,815],[581,862]],3.0,.045,walk);
-  ribbon([[142,463],[199,516],[238,546],[249,535]],2.4,.047,walk);
-  ribbon([[350,619],[368,693],[424,754],[480,776],[594,785]],2.4,.047,walk);
-  ribbon([[391,434],[423,420],[501,430],[549,488],[559,599],[506,683]],2.6,.05,walk);
-  ribbon([[503,815],[521,900],[559,931],[566,940]],2.1,.052,walk);
-  ribbon([[68,606],[103,686],[168,706],[245,697],[308,734],[354,792],[379,863],[446,962],[548,1005]],2.4,.02,walk);
-  ribbon([[68,663],[102,748],[200,780],[257,834],[286,924],[383,1012]],1.7,.02,walk);
 
   for(const [material,{vertices,indices}] of strips){
     const geo=new THREE.BufferGeometry();
@@ -312,7 +302,9 @@ export function buildBlocks(scene, renderer, omit=null) {
       box(group,white,-w*.18,base+h+1.85,-d*.15,w*.24,2.15,d*.43);
       box(group,roof,-w*.18,base+h+2.96,-d*.15,w*.24+.2,.24,d*.43+.25);
       box(group,white,w*.28,base+h+1.38,d*.18,1.25,1.1,1.0);
-      box(group,walk,0,.07,d/2,w+2,.14,5,false);
+      // A narrow apron keeps the painted staging bay at 308 completely visible.
+      const apron=id===308?1.55:2.1;
+      box(group,walk,0,.07,d/2+apron/2,w+.5,.14,apron,false);
       box(group,charcoal,.8,1.2,d/2+.65,2.55,2.4,.7);
       box(group,parapet,.8,2.55,d/2+1.24,3.4,.3,2.6);
       if(!anchors[id] || anchors[id].y < group.position.y+base+h+1){
@@ -321,17 +313,29 @@ export function buildBlocks(scene, renderer, omit=null) {
     }
   }
 
-  for(const [x,z,angle] of [[150,343,.4],[409,754,-.2],[217,525,-.3]]){
+  for(const [u,v,degrees,num] of [...playgrounds,...courts]){
+    const [x,z]=mapPoint(u,v),angle=-degrees*Math.PI/180;
     const group = new THREE.Group();
     group.position.set(wx(x),grade(wx(x),wz(z)),wz(z));
     group.rotation.y = angle;
     scene.add(group);
-    const play = paint(z===525 ? 0x56957c : 0x599998);
+    const play = paint(!num ? 0x468071 : num===3 ? 0x60aab4 : 0x58a2bc);
     const borderPaint = paint(0xb7b38e);
     const accent = paint(0xd88b44);
     box(group,borderPaint,0,.07,0,17,.14,11,false);
     box(group,play,0,.15,0,15.5,.13,9.5,false);
-    if(z===525){
+    if(u===562)group.scale.set(.73,1,.85);
+    if(num){
+      if(num===1)group.scale.set(.88,1,1.03);
+      if(num===3)group.scale.set(1.04,1,1.15);
+      for(const edge of [-1,1]){
+        for(const offset of [-5.8,5.8]){
+          box(group,warm,offset,.41,edge*5.13,2.55,.12,.61);
+          for(const k of [-.95,.95])box(group,charcoal,offset+k,.24,edge*5.13,.14,.34,.42);
+        }
+      }
+    }
+    if(!num){
       for(const k of [-1,1]){
         box(group,pavingMark,7.15*k,.23,0,.12,.035,8.8,false);
         box(group,pavingMark,0,.23,4.35*k,14.3,.035,.12,false);
@@ -352,20 +356,11 @@ export function buildBlocks(scene, renderer, omit=null) {
   }
 
 
-  for(const [x,z,length,rot] of [[598,592,17,.1],[598,754,17,.1],[548,912,11,0],[143,291,12,1.4],[538,470,12,0]]) {
-    const group = new THREE.Group();
-    group.position.set(wx(x),grade(wx(x),wz(z)),wz(z));
-    group.rotation.y = rot;
-    scene.add(group);
-    box(group,beds,0,.2,0,length,.4,2.2);
-    box(group,grass,0,.43,0,length-.3,.15,1.85,false);
-    for(const offset of [-.38,0,.38]) box(group,warm,length*offset,.65,1.8,2.1,.16,.62);
-  }
-
-  const treePositions = [];
-  const byBuildings = Object.values(plan).flat();
+  const treePositions=[];
+  addGarden({scene,local,paint,white,steel:charcoal,roof,timber:warm,trim,plan,trees:treePositions});
   function plant(x,z,s){
     if(z>110&&z<990&&Math.abs(x-roadX(z))<42)return;
+    if(z>930 && z<1970 && Math.abs(x-eastX(z))<42)return;
     if(wz(z)>100&&wz(z)<356&&Math.abs(wx(x))<85)return;
     if(x>578 && x<710 && Math.abs(z-957)<38)return;
     if(x>620&&x<666&&z>621&&z<918)return;
@@ -373,17 +368,6 @@ export function buildBlocks(scene, renderer, omit=null) {
     if(z>345&&z<660&&Math.abs(x-deckX(z))<42)return;
     if(x>275&&x<372&&Math.abs(z+1.4*(x-346)-232)<34)return;
     treePositions.push([wx(x),wz(z),s,random()]);
-  }
-  for(let i=0;i<390;i++){
-    const x = 97+random()*541;
-    const z = 145+random()*817;
-    const inside = border.reduce((state,a,index) => {
-      const b = border[(index+1)%border.length];
-      return ((a[1]>z)!==(b[1]>z)) && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0] ? !state : state;
-    },false);
-    if(!inside || byBuildings.some(([px,pz])=>Math.hypot(x-px,z-pz)<51)) continue;
-    if([[150,343],[409,754],[453,579],[217,525],[369,520]].some(([px,pz])=>Math.hypot(x-px,z-pz)<42)) continue;
-    plant(x,z,1.7+random()*2.1);
   }
   for(let i=0;i<1050;i++) {
     const x = -450+random()*1550, z = -380+random()*1790;
@@ -403,7 +387,7 @@ export function buildBlocks(scene, renderer, omit=null) {
     plant(x,z,2.8+random()*4.9);
   }
 
-  for(const [ax,az,bx,bz] of [[104,55,315,170],[444,271,649,340],[752,451,726,882],[75,660,75,970],[183,686,319,699],[427,892,541,977]]) {
+  for(const [ax,az,bx,bz] of [[104,55,315,170],[444,271,649,340],[752,451,726,882],[75,660,75,970],[180,692,247,687],[427,896,530,979]]) {
     const count = Math.floor(Math.hypot(bx-ax,bz-az)/17);
     for(let i=0;i<count;i++) {
       const t = i/count;
@@ -417,13 +401,11 @@ export function buildBlocks(scene, renderer, omit=null) {
     for(let x=roadX(z)+49+random()*8;x<limit-4;x+=12+random()*9)
       plant(x,z+random()*7,2.6+1.8*wooded+random()*(1.9+2*wooded));
   }
-  // Small planted groups along the two walks. Keep the central roofs clear.
-  for(const [s,t] of [[675,93],[710,98],[742,92],[688,228],[724,230],[743,238],
-      [761,249],[780,262],[794,271],[785,283],[817,249],[841,237],[857,244],
-      [846,278],[858,312],[897,261],[902,271],[947,279],[963,281],[950,213],
-      [928,210],[902,210],[829,89],[828,122],[829,157],[963,101],[985,105],
-      [1007,106],[1030,110],[1072,136],[1073,165],[1003,213],[1030,216]]){
-    treePositions.push([wx((s-t)/2),wz((s+t)/2),2.3+(s%6)*.27,(t%8)/8]);
+  for(let z=1004;z<1770;z+=31){
+    for(let side of [-1,1])treesAlongRoad(eastX(z)+side*46,z);
+  }
+  function treesAlongRoad(x,z){
+    treePositions.push([wx(x),wz(z),3.4+random(),random()]);
   }
   const crown = new THREE.IcosahedronGeometry(1,1);
   const trunk = new THREE.CylinderGeometry(.095,.18,1,5);
@@ -440,7 +422,7 @@ export function buildBlocks(scene, renderer, omit=null) {
     instance.updateMatrix();
     stems.setMatrixAt(i,instance.matrix);
     for(let j=0;j<3;j++){
-      instance.position.set(x+(j-1)*s*.23,base+s*(j===1?.94:.76),z+(random()-.5)*s*.46);
+      instance.position.set(x+(j-1)*s*.23,base+s*(s<1.6?.49:j===1?.94:.76),z+(random()-.5)*s*.46);
       instance.scale.set(s*.37,s*(.35+random()*.18),s*.33);
       instance.rotation.set(random()*.5,random()*Math.PI,random()*.4);
       instance.updateMatrix();

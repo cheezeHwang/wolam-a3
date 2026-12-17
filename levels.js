@@ -35,7 +35,10 @@ export const crossStreets=[
   [[703,598],[819,609],[956,617],[1150,625]],
   [[686,957],[854,957],[1040,960],[1200,954]]
 ];
-const eastFH=[[95,60.73],[225,60.04],[390,59.13],[598,57.78],[644,57.54],[957,55.76],[1030,55.75]];
+// Keep the gate-side roadway level across the B2 frontage. The south end
+// extends beyond tower 201. This is a modelling assumption, not a survey.
+export const southRoadEnd=1750;
+const eastFH=[[95,60.73],[225,60.04],[390,59.13],[598,57.78],[644,57.54],[957,55.76],[southRoadEnd,55.76]];
 export const northZ=x=>at(northRoad,x), eastX=z=>at(eastAxis,z);
 export const northHeight=x=>at(northFH,x), eastHeight=z=>at(eastFH,z);
 export const gates={north:[[346,232],[329,256],[318,273],[305,290]],east:[[686,957],[658,957],[629,957],[595,957]]};
@@ -65,7 +68,7 @@ export function roadHeight(z,lower=false){
 const greenEdge=[[0,126],[137,121],[208,92],[373,94],[394,138],[441,140],[522,110],[553,121],[578,170],[657,176],[720,206],[855,290],[980,395]];
 // Approximate outline registered to the rotated +69/+64 plans (323–324).
 // Each straight edge follows a frontage of the community facilities.
-const deckEdge=[[120,206],[220,270],[322,319],[355,303],[412,360],[488,284],[544,340],[632,252],[676,239],[708,201]];
+const deckEdge=[[120,206],[220,270],[322,319],[355,303],[375,303],[422,350],[488,284],[544,340],[632,252],[676,239],[708,201]];
 export const deckX=z=>at(deckEdge,z);
 // s and t follow the 45-degree axes of the childcare centre plans.
 // The exact limits of the 68.5 m terrace and the ends of stair 3 are estimates.
@@ -103,7 +106,8 @@ export function gradedY(east,south,natural,lower=false){
   const dn=z-northZ(x), de=x-eastX(z);
   const northWeight=ease(-108,-37,dn)*(1-ease(33,67,dn))*ease(8,58,x);
   el=mix(el,northHeight(x),northWeight);
-  const eastWeight=ease(-57,-32,de)*(1-ease(32,116,de));
+  const apronWidth=ease(957,1030,z);
+  const eastWeight=ease(-57-39*apronWidth,-32-9*apronWidth,de)*(1-ease(32+9*apronWidth,116,de));
   el=mix(el,eastHeight(z),eastWeight);
   // The outer frontage supports the level promenade over the neighbourhood shops.
   if(x>600 && x<680 && z>580 && z<940){
@@ -133,12 +137,12 @@ export function gradedY(east,south,natural,lower=false){
     const weight=(1-ease(15,25,side))*(1-ease(21,29,Math.abs(along)));
     el=mix(el,stair2.base+stair2.rise*ease(-10,10,along),weight);
   }
-  const eastGate=ease(578,587,x)*(1-ease(662,686,x))*(1-ease(32,56,Math.abs(z-957)));
+  const eastGate=ease(582,588,x)*(1-ease(662,686,x))*(1-ease(32,56,Math.abs(z-957)));
   el=mix(el,entranceEL(x),eastGate);
   // Return of the retail terrace and the pedestrian promenade above the drive.
   if(x>555 && x<659 && z>870 && z<999){
     const corner=z-905+.67*(x-615);
-    const drop=Math.min(ease(580,589,x),ease(-5,4,corner));
+    const drop=Math.min(ease(582,589,x),ease(-5,4,corner));
     const weight=ease(555,578,x)*(1-ease(635,659,x))*ease(870,890,z)*(1-ease(986,999,z));
     // Keep the outside corner below both intersecting walls.
     const cornerEL=mix(64,entranceEL(x),drop);
@@ -146,5 +150,11 @@ export function gradedY(east,south,natural,lower=false){
   }
   // Join the coarse terrain beyond the road corridors.
   const blend=Math.max(ease(162,212,east),ease(167,196,Math.abs(south)),ease(138,166,-east));
-  return mix(el-datum,natural,blend);
+  const local=mix(el-datum,natural,blend);
+  // Continue the full road width and footways past the old DEM boundary.
+  // Blend sideways across the verges, and only taper downstream of B2.
+  if(z<=935)return local;
+  const corridor=ease(935,956,z)*(1-ease(southRoadEnd+20,1960,z));
+  const across=ease(-55-67*apronWidth,-39-3*apronWidth,de)*(1-ease(42,109,de));
+  return mix(local,eastHeight(z)-datum,corridor*across);
 }

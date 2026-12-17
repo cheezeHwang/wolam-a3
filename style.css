@@ -400,7 +400,7 @@ body.immersive{--head:0px}
 .planHead h1{white-space:nowrap}
 .planHead .types{flex-shrink:0}
 #sectionDialog .fronts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:14px}
-#sectionDialog .road-routes{grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0 14px}
+#sectionDialog .road-routes{grid-template-columns:repeat(3,minmax(0,1fr));margin:7px 0 14px}
 #sectionDialog .fronts button{height:33px;white-space:nowrap}
 #sectionDialog .fronts button:hover:not([aria-pressed=true]){background:#d7eae3}
 #sectionDialog .sectionBody{padding-top:13px}
@@ -413,3 +413,13 @@ body.immersive{--head:0px}
 #sectionDialog .cuts{grid-template-columns:repeat(3,minmax(0,1fr));margin:-7px 0 12px}
 #sectionDialog #profileGraph{display:block;max-height:185px}
 @media(max-width:480px){#sectionDialog .cuts button{font-size:12px;padding:0 1px}}
+
+@media(max-width:480px){
+  #orbit-tools button{font-size:12px;padding:0 7px}
+  #orbit-tools svg{width:14px}
+}
+@media(max-width:365px){
+  #orbit-tools svg{display:none}
+  #orbit-tools button{padding:0 5px}
+  #sectionDialog .road-routes button{font-size:11px;padding:0 2px}
+}

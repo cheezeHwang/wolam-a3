@@ -2,9 +2,10 @@ export {configureTerrain} from './landscape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import {addFireEngine} from './engine.js';
 import {buildBlocks} from './world.js';
 
-export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
+export function createSite(container, {dong, onSelect, onProject, pose, engine=true} = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xadc6b6);
   scene.fog = new THREE.FogExp2(0xb5c7b2, .00075);
@@ -27,7 +28,7 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
   controls.minPolarAngle = .01;
   controls.maxPolarAngle = 1.48;
   controls.autoRotateSpeed = .65;
-  controls.minZoom = .65;
+  controls.minZoom = .38;
   controls.maxZoom = 5;
   controls.rotateSpeed = .6;
   controls.zoomSpeed = .7;
@@ -44,11 +45,15 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
   scene.add(sun);
 
   const {front,back,end,pick,anchors,selectable}=buildBlocks(scene,renderer);
+  const truck=addFireEngine(scene);
+  truck.visible=engine;
   const distance = 380;
   const approach=location.hash;
   const mobile=innerWidth<791;
   // [target in metres, azimuth, polar angle, zoom]
   const views={
+    '#fire':[[65,-1,17],.24,.41,5],
+    '#south':[[96,-5,248],1.42,.82,mobile?.92:1.04],
     '#west':[[-26,mobile?39:24,-16],-1.70,1.09,1],
     '#east':[[72,mobile?37:19,31],1.41,1.09,1],
     '#north':[[0,mobile?38:22,-62],2.81,1.09,1],
@@ -59,7 +64,7 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
   };
   const [target,azimuth,angle,zoom]=views[approach]||[[0,30,0],-.99,.91,1];
   const orbitTarget=new THREE.Vector3(...target);
-  let top = false;
+  let top = approach==='#garden';
   const projected = new THREE.Vector3();
   let width, height;
   function fit() {
@@ -76,14 +81,16 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
     renderer.setSize(width,height,false);
   }
   function positionCamera() {
-    const polar=top ? .1 : angle;
-    controls.target.copy(orbitTarget);
+    const polar=top ? .01 : angle, bearing=top ? 0 : azimuth;
+    const scale=Math.min((width-36)/212,Math.max(height*.48,height-278)/(innerWidth<791?245:264));
+    const center=top?new THREE.Vector3(1,3,10+(innerWidth<791?17:36)/scale):orbitTarget;
+    controls.target.copy(center);
     camera.position.set(
-      orbitTarget.x + distance*Math.sin(polar)*Math.sin(azimuth),
-      orbitTarget.y + distance*Math.cos(polar),
-      orbitTarget.z + distance*Math.sin(polar)*Math.cos(azimuth),
+      center.x + distance*Math.sin(polar)*Math.sin(bearing),
+      center.y + distance*Math.cos(polar),
+      center.z + distance*Math.sin(polar)*Math.cos(bearing),
     );
-    camera.zoom=top?1:zoom;
+    camera.zoom=top?scale*(camera.top-camera.bottom)/height:zoom;
     camera.updateProjectionMatrix();
     controls.update();
   }
@@ -166,13 +173,18 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
       invalidate();
     },
     reset(){
-      top = false;
+      top = approach==='#garden';
       positionCamera();
       invalidate();
     },
     setTop(enabled){
       top = enabled;
       positionCamera();
+      invalidate();
+    },
+    setEngine(enabled){
+      truck.visible=enabled;
+      renderer.shadowMap.needsUpdate=true;
       invalidate();
     },
     setRotate(enabled){
