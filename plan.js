@@ -164,6 +164,13 @@ function pantryPlan(b,mode,accessible,entryDoor){
   let fixtures=rect(x0,Y(f.step),x1-x0,X(.30),'#f8f5ea',furnitureLine)
     +rect(cabinet,rear,X(f.shoeDepth),X(f.shoeWidth),cabinetry,furnitureLine);
   for(let i=1;i<3;i++)fixtures+=path(`M${cabinet} ${rear+X(f.shoeWidth*i/3)}h${X(f.shoeDepth)}`,furnitureLine);
+  if(p.extraShoe){
+    const {x,z,width,depth}=p.extraShoe;
+    const left=X(x-depth/2),top=Y(z+width/2);
+    fixtures+=rect(left,top,X(depth),X(width),cabinetry,furnitureLine)+
+      path(`M${left} ${Y(z)}h${X(depth)}`,furnitureLine)+
+      `<text transform="translate(${X(x)} ${Y(z)}) rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="#3d4038" stroke="#f4eee3" stroke-width="2" paint-order="stroke fill" font-size="9">신발장</text>`;
+  }
   if(entryDoor&&!accessible){
     for(let i=0;i<3;i++)fixtures+=rect(x0+i*(x1-x0-1)/3,sill-6+(b?i:2-i)*1.7,(x1-x0+2)/3,1.6,'#cde1e3','#635b50');
   }
@@ -171,28 +178,25 @@ function pantryPlan(b,mode,accessible,entryDoor){
     edge,swings,dl,dr,dz,external:door(dl,dz,dr-dl,180,true),
     foyer:room('현관',foyerOutline,X(f.x),Y((p.rear+f.step)/2),fixtures,'plan-entry',true),
     walls:`M${edge} ${b?65:109}V${wallY}H${jamb}V${hinges[1]}M${edge} ${rear-3}H${jamb}V${hinges[0]}M${jamb} ${rear-3}V${dz}`,
-    area:room('현관 팬트리',outline,(l+r)/2+(p.large?3:b?-5:6),(front+rear)/2-(p.large?6:0),shelves(p),'plan-entry',true)
+    area:room('현관 팬트리',outline,(l+r)/2+(b?-5:6),(front+rear)/2,shelves(p),'plan-entry',true)
   };
   const h=p.corridor;
   if(h){
     const y=Y(h.face),wall=Y((h.face+h.front)/2);
     const x1=X(h.center-h.leaf),x2=X(h.center+h.leaf);
     result.edge=X((h.outer+h.left)/2);
+    const corridorSwings=door(x1,y,radius)+door(x2,y,radius,0,true);
     if(p.large){
-      result.walls=`M${edge} 109V${wall}H${x1}M${x2} ${wall}H${jamb}V${hinges[1]}M${edge} ${rear-3}H${jamb}V${hinges[0]}M${jamb} ${rear-3}V${dz}`;
+      const shoeBack=X(p.extraShoe.x-p.extraShoe.depth/2);
+      result.walls=`M${edge} 109V${wall}H${x1}M${x2} ${wall}H${shoeBack}M${shoeBack} ${wall}V${rear-3}M${edge} ${rear-3}H${jamb}V${dz}`;
+      result.swings=corridorSwings;
+      result.area=room('복도 팬트리',outline,X(7.77),Y(5.13),shelves(h),'plan-oak',true);
     }else{
       result.walls+=`M${result.edge} 109V${wall}H${x1}M${edge} ${wall}H${x2}M${result.edge} ${rear-3}H${edge}`;
+      result.swings+=corridorSwings;
+      result.corridor=room('복도 팬트리',`M${X(h.left)} ${rear}H${X(h.right)}V${y}H${X(h.left)}Z`,
+        X(h.center),Y(5.01),shelves(h),'plan-oak',true);
     }
-    result.swings+=door(x1,y,radius)+door(x2,y,radius,0,true);
-    if(p.large){
-      // One continuous floor and two selectable entry viewpoints, without a divider.
-      const mid=X(7.92);
-      result.area=room('현관 팬트리',`M${mid} ${rear}H${r}V${front}H${mid}Z`,
-        (mid+r)/2,Y(5.10),shelves({racks:p.racks.filter(([x])=>X(x)>=mid)}),'plan-entry',true);
-      result.corridor=room('복도 팬트리',`M${l} ${rear}H${mid}V${front}H${l}Z`,
-        X(h.center),Y(5.1),shelves({racks:p.racks.filter(([x])=>X(x)<mid)}),'plan-entry',true);
-    }else result.corridor=room('복도 팬트리',`M${X(h.left)} ${rear}H${X(h.right)}V${y}H${X(h.left)}Z`,
-      X(h.center),Y(5.01),shelves(h),'plan-oak',true);
   }
   return result;
 }
@@ -324,13 +328,12 @@ export function planSVG(type, activeRoom='', options={}) {
     '</defs>';
   const rooms = layout.rooms.map(({name,outline,x,y,fixtures,material,small}) => {
     const mergedBedroom = Boolean(options.merged) && name === '침실2';
-    const through=options.pantry==='large' && name.endsWith(' 팬트리') && !bFamily && !key.endsWith('H');
-    const selected = (through && activeRoom.endsWith(' 팬트리')) || name === activeRoom || (mergedBedroom && activeRoom === '침실3');
-    const label = mergedBedroom ? '침실2·3' : name === '발코니' ? '세탁실' : through ? name.replace('팬트리','입구') : name.endsWith(' 팬트리') ?
+    const selected = name === activeRoom || (mergedBedroom && activeRoom === '침실3');
+    const label = mergedBedroom ? '침실2·3' : name === '발코니' ? '세탁실' : name.endsWith(' 팬트리') ?
       `<tspan x="${x}" dy="-6">${name.split(' ')[0]}</tspan><tspan x="${x}" dy="13">팬트리</tspan>` : name;
     return `<g data-room="${name}" tabindex="0" role="button" aria-label="${mergedBedroom?'침실2·3 통합형':name==='발코니'?'세탁실 발코니':name}" aria-pressed="${selected}" style="cursor:pointer">` +
       path(outline,'none',0,`url(#${material})`) +
-      (selected ? `<path d="${outline}" fill="#8dc9ae" fill-opacity=".48" stroke="${through?'none':'#268069'}" stroke-width="1.2"/>` : '') +
+      (selected ? `<path d="${outline}" fill="#8dc9ae" fill-opacity=".48" stroke="#268069" stroke-width="1.2"/>` : '') +
       `<g aria-hidden="true">${fixtures}</g>`+
       `<text x="${x}" y="${y}" fill="${selected?'#106151':'#3d4038'}" stroke="${selected?'#bfe1ce':'#f4eee3'}" stroke-width="3" stroke-linejoin="round" paint-order="stroke fill" text-anchor="middle" dominant-baseline="middle" font-size="${small?11:15}" font-weight="${selected?800:700}">${label}</text></g>`;
   }).join('');

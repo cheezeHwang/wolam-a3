@@ -1,3 +1,4 @@
+import {datum} from './levels.js';
 import {grade,waterPoints,waterY} from './landscape.js';
 // NOAA fractional-year approximation, Wolam-dong, Uiwang. Local civil time = UTC+9.
 const rad=Math.PI/180,lat=37.31*rad,lon=126.9593;
@@ -43,7 +44,7 @@ function lakeSight(site,ctx,bodies){
     before.push(target);
     if(obstructed(x,y,z,dx,dy,dz,bodies,1))continue;
     let clear=true;
-    for(let d=10;d<distance-4;d+=9){
+    for(let d=1.5;d<distance-4;d+=d<200?1.5:8){
       const f=d/distance;
       if(grade(east+a*f,south+b*f)>height+y+f*dy){clear=false;break}
     }
@@ -73,29 +74,47 @@ export function sunshine(site,ctx){
       samples.push([a+(b-a)*(i+.5)/9,low+(high-low)*(j+.5)/6,a,b,high,(b-a)*(high-low)]);
     }
   }
+  const co=Math.cos(site.angle),si=Math.sin(site.angle),reveal=frontT/2;
+  const rays=samples.filter((_,i)=>i%6===0).map(([x])=>[
+    spotX+co*(x-width/2)-si*(depth/2-reveal),
+    spotZ+si*(x-width/2)+co*(depth/2-reveal)
+  ]);
   const area=samples.reduce((sum,s)=>sum+s[5],0);
   function calc(date,minutes) {
     const {azimuth,altitude}=solarPosition(date,minutes);
     const theta=(azimuth-bearing)*rad,elev=altitude*rad;
     const dx=-Math.sin(theta)*Math.cos(elev),dz=Math.cos(theta)*Math.cos(elev),dy=Math.sin(elev);
     let lit=0,without=0,screened=false;
-    if(altitude>0&&altitude<18&&dz>0){
+    if(dy>0&&dz>0){
+      // For each vertical column of glass, find the lowest unobstructed height.
+      // Once the ray is above the local relief, distant hills need only coarse sampling.
       const east=Math.sin(azimuth*rad),south=-Math.cos(azimuth*rad),slope=Math.tan(elev);
-      for(let d=25;d<2160;d+=14){
-        if(grade(spotX+d*east,spotZ+d*south)>height+1.3+slope*d){screened=true;break}
-      }
-    }
-    if(dy>0&&dz>0&&!screened){
-      const reveal=frontT/2;
-      for(const [x,y,a,b,head,weight] of samples){
+      let groundLimit=-Infinity,passed=false;
+      for(let i=0;i<samples.length;i++){
+        const [x,y,a,b,head,weight]=samples[i];
+        if(i%6===0){
+          groundLimit=-Infinity;
+          if(altitude<28){
+            const [ox,oz]=rays[i/6];
+            for(let d=1.5;d<2160;d+=d<205?1.8:11){
+              const rise=d*slope;
+              if(height+rise>206)break;
+              groundLimit=Math.max(groundLimit,grade(ox+d*east,oz+d*south)-rise-height);
+              if(groundLimit>=head)break;
+            }
+          }
+        }
+        if(y<=groundLimit)continue;
+        passed=true;
         const outer=x+dx*reveal/dz;
         if(outer<a||outer>b||y+dy*reveal/dz>head)continue;
         if(obstructed(x-width/2,y,depth/2-reveal,dx,dy,dz,current))continue;
         without+=weight;
         if(!obstructed(x-width/2,y,depth/2-reveal,dx,dy,dz,future))lit+=weight;
       }
+      screened=!passed;
     }
-    return {azimuth,altitude,bearing,dx,dy,dz,screened,withB2:lit/area*100,withoutB2:without/area*100};
+    return {groundEL:site.groundEL,floorEL:height+datum,azimuth,altitude,bearing,dx,dy,dz,screened,withB2:lit/area*100,withoutB2:without/area*100};
   }
   const cache=new Map();
   return (date,minutes,include=true)=>{

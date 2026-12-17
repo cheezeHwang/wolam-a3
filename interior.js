@@ -1,3 +1,5 @@
+import {configureTerrain} from './landscape.js';
+export {configureTerrain};
 import {addSky} from './sky.js';
 import { addEntry } from './entry.js';
 import { addKitchen } from './kitchen.js';
@@ -154,7 +156,7 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
     roomView('드레스룸',1.14,4.02,.78,1.15,5.89,81),
     accessible?roomView('욕실2',1.55,b2.door,3,1.08,5.27,85,1.45):roomView('욕실2',b2.door,b2.z0-.14,b2.x1-.43,1,b2.z1-.32,86,1.39),
     ...(corridor?[roomView('복도 팬트리',corridor.center,corridor.face-.72,corridor.center,1.05,corridor.rear,84,1.31)]:[]),
-    roomView('현관 팬트리',p.face+p.dir*.68,p.center,p.face-p.dir*1.05,1.05,p.center-.04,84,1.31),
+    ...(!p.large?[roomView('현관 팬트리',p.face+p.dir*.68,p.center,p.face-p.dir*1.05,1.05,p.center-.04,84,1.31)]:[]),
     isB?roomView('실외기실',13.11,5.79,14.06,.83,6.51,85,1.39):roomView('실외기실',.80,6.90,1.66,.84,7.76,85,1.37),
   ];
   const fittings=new THREE.Group();scene.add(fittings);
@@ -461,7 +463,7 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
       this.restoreView({...this.getView(),room:'거실',x:X(isB?11.75:6.65),z:Z(2.32),
         y:1.46,yaw:sign*1.755,pitch:-.083,targetFov:61});
     },
-    go:jump, zoom, viewLake, setOverview, setNight,setSun,setFan(value){spin=Boolean(value&&fan);dirty=true;},
+    configureTerrain,go:jump, zoom, viewLake, setOverview, setNight,setSun,setFan(value){spin=Boolean(value&&fan);dirty=true;},
     setFurniture(value){
       furniture.visible=Boolean(value);
       if(value&&!isWalkable(pos.x,pos.z))jump(activeRoom.name);

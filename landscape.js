@@ -1,10 +1,11 @@
+import {datum,gradedY} from './levels.js';
 import * as THREE from 'three';
 import {terrainSize as N,cell,elevations} from './elevation.js';
 
 // East = +X, south = +Z. The A3 plan centre is approximately 37.30966, 126.95933.
 // Registration uses the north–south road, the park between A3/B2 and the east intersection.
-// Approximate water elevation 38 m and graded site 65 m. Shore is simplified from imagery.
-export const waterY=-27;
+// Approximate water elevation 38 m and vertical datum 65 m. Shore is simplified from imagery.
+export const waterY=38-datum;
 const shore=[[364,322],[374,311],[379,332],[390,327],[404,318],[410,338],[413,358],[424,372],[429,394],[422,431],[427,460],[423,469],[435,489],[433,505],[352,502],[355,479],[334,465],[339,449],[354,446],[359,412],[353,401],[356,376],[354,355],[366,348]]
  .map(([x,z])=>[(x-527.4)*7.60,(z-374.5)*7.60]);
 function inLake(x,z){
@@ -20,14 +21,36 @@ const half=(N-1)/2;
 const terrain=new Float32Array(N*N);
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   const idx=i+j*N,x=(i-half)*cell,z=(j-half)*cell;
-  const h=elevations.charCodeAt(idx)-65;
-  const t=THREE.MathUtils.smoothstep(Math.max(Math.abs(x)-121,Math.abs(z-84)-245),0,56);
-  terrain[idx]=inLake(x,z)?waterY-3:THREE.MathUtils.lerp(-.32,h,t);
+  const h=elevations.charCodeAt(idx)-datum;
+  const t=THREE.MathUtils.smoothstep(Math.max(Math.abs(x)-92,Math.abs(z-232)-105),0,54);
+  terrain[idx]=inLake(x,z)?waterY-3:THREE.MathUtils.lerp(-.12,h,t);
 }
-export function grade(x,z){
+function coarse(x,z){
   const i=THREE.MathUtils.clamp(half+x/cell,0,N-1.001),j=THREE.MathUtils.clamp(half+z/cell,0,N-1.001);
   const u=i%1,v=j%1,k=Math.floor(i)+Math.floor(j)*N;
   return (terrain[k]*(1-u)+terrain[k+1]*u)*(1-v)+(terrain[k+N]*(1-u)+terrain[k+N+1]*u)*v;
+}
+// The local 1.52 m grid is used by both rendering and ray tests.
+// Its outer vertices meet the coarse triangle edges at the original elevation.
+const rx=11,rz=13,step=cell/10,nx=20*rx+1,nz=20*rz+1;
+const local=new Float32Array(nx*nz);
+let grid,lowerRoad;
+export function configureTerrain(lower){
+  if(lowerRoad===lower)return;
+  lowerRoad=lower;
+  grid=undefined;
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const x=(i-rx*10)*step,z=(j-rz*10)*step;
+    local[j*nx+i]=gradedY(x,z,coarse(x,z),lower);
+  }
+}
+configureTerrain(false);
+export function grade(x,z){
+  if(Math.abs(x)>=rx*cell||Math.abs(z)>=rz*cell)return coarse(x,z);
+  const i=Math.min(nx-1.000001,x/step+rx*10),j=Math.min(nz-1.000001,z/step+rz*10);
+  const u=i%1,v=j%1,k=Math.floor(i)+Math.floor(j)*nx;
+  return u+v<=1?local[k]*(1-u-v)+local[k+1]*u+local[k+nx]*v:
+    local[k+nx+1]*(u+v-1)+local[k+1]*(1-v)+local[k+nx]*(1-u);
 }
 export const waterPoints=[];
 for(let z=-445;z<=975;z+=40)for(let x=-1440;x<=-710;x+=42){
@@ -35,7 +58,7 @@ for(let z=-445;z<=975;z+=40)for(let x=-1440;x<=-710;x+=42){
 }
 
 // Shared geometry data is immutable. Each renderer owns its buffer objects.
-let grid;
+
 function makeGrid(){
   const positions=[],colors=[],indices=[];
   const color=new THREE.Color();
@@ -46,7 +69,18 @@ function makeGrid(){
     color.set(h<=waterY-1?0x478285:h>2?0x54714b:h>-12?0x748753:0x8b965f);
     color.multiplyScalar(1+noise+.10*Math.cos(i*.4)*Math.sin(j*.31));
     colors.push(color.r,color.g,color.b);
+    if(i>=half-rx&&i<half+rx&&j>=half-rz&&j<half+rz)continue;
     if(i<N-1&&j<N-1)indices.push(k,k+N,k+1,k+1,k+N,k+N+1);
+  }
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const k=j*nx+i,x=(i-rx*10)*step,z=(j-rz*10)*step,h=local[k];
+    positions.push(x,h,z);
+    const slope=Math.abs(h-local[k-(i?1:0)])/step;
+    color.set(slope>.24?0x597442:h>4.1?0x6a8449:0x7f9353);
+    color.multiplyScalar(.96+.038*Math.sin(i*79.2+j*12.48)+.055*Math.cos(i*.2)*Math.sin(j*.29));
+    colors.push(color.r,color.g,color.b);
+    const a=N*N+k;
+    if(i<nx-1&&j<nz-1)indices.push(a,a+nx,a+1,a+1,a+nx,a+nx+1);
   }
   return [new Float32Array(positions),new Float32Array(colors),new Uint32Array(indices)];
 }
@@ -57,7 +91,8 @@ export function addLandscape(group){
   geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));
   geo.setIndex(new THREE.BufferAttribute(tris,1));
   geo.computeVertexNormals();
-  group.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true})));
+  const ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));
+  ground.receiveShadow=true;group.add(ground);
   const lakeGeo=new THREE.ShapeGeometry(new THREE.Shape(shore.map(([x,z])=>new THREE.Vector2(x,-z))));
   lakeGeo.rotateX(-Math.PI/2);
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;

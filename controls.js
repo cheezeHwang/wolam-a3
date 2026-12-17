@@ -25,6 +25,7 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
   const root = $('tourControls');
   const panels = ['sun', 'options'];
   const roomLinks = [...root.querySelectorAll('[data-option-room]')];
+  const foyerPantryLink = roomLinks.find(link=>link.dataset.optionRoom==='현관 팬트리');
   for (const link of roomLinks) {
     link.addEventListener('click', () => {
       close({focus: true});
@@ -132,6 +133,9 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
     const loss=n=>n?'−'+n:'0';
     $('b2Delta').textContent=readout?.sight?
       '반영 시 현재 직사광 '+loss(delta)+'%p · 하루 일조 '+loss(readout.lostMinutes)+'분':'—';
+    const levels=$('sunLevels');
+    levels.hidden=!Number.isFinite(readout?.groundEL);
+    if(!levels.hidden)levels.textContent='기준 지반고 '+readout.groundEL+'m · 이 층 바닥 약 '+readout.floorEL.toFixed(1)+'m';
     const direction = $('sunDirection');
     direction.hidden = !readout;
     if (readout) {
@@ -151,17 +155,14 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
     $('planStorage').hidden=!isA||fixed;
     $('planPantry').value=options.pantry;
     $('corridorLink').hidden=!p.corridor;
+    foyerPantryLink.hidden=p.large;
     const size=q=>mm(q.right-q.left)+' × '+mm(q.rear-q.front);
     $('entrySize').textContent='현관 '+mm(p.foyer.span)+' × '+mm(p.foyer.doorZ-p.hall)+' mm · 디딤판 포함'+
-      '\n신발장 '+mm(p.foyer.shoeWidth)+' × '+mm(p.foyer.shoeDepth)+' mm'+(options.entryDoor?' · 중문 형태 추정':'');
+      '\n신발장 '+mm(p.foyer.shoeWidth)+' × '+mm(p.foyer.shoeDepth)+' mm'+(p.extraShoe?' · 맞은편 신발장 추가':'')+(options.entryDoor?' · 중문 형태 추정':'');
     $('pantrySize').textContent=p.split?
       '현관 팬트리 '+size(p)+' mm\n복도 팬트리 '+size(p.corridor)+' mm · 칸막이 분리':
-      p.large?'확장 팬트리 '+size(p)+' mm · 현관과 복도 사이 통행 가능':
+      p.large?'복도 팬트리(확장) '+size(p)+' mm · 복도 쪽 문 폭 '+mm(p.opening)+' mm':
       '팬트리 '+size(p)+' mm · 현관 쪽 문 폭 '+mm(p.opening)+' mm';
-    for(const link of roomLinks){
-      const name=link.dataset.optionRoom;
-      if(name.endsWith(' 팬트리'))link.firstChild.nodeValue=(p.large?name.replace('팬트리','입구'):name)+' ';
-    }
     $('kitchenOption').querySelector('[value="island"]').hidden = !isA;
     $('pantryLabel').hidden = $('pantryOption').hidden = !isA;
     const fanUnavailable = options.lighting !== 'indirect';

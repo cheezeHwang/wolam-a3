@@ -375,3 +375,17 @@ body.immersive{--head:0px}
 @media(max-width:420px){.tour-tabs button svg{display:none}.tour-tabs button{font-size:12px}}
 #sunHours{font-size:15px;line-height:1.35;letter-spacing:-.03em}
 @media(max-width:380px){#sunHours{font-size:14px}#sunPanel{padding:12px}.sun-extra{margin-top:7px;padding:9px 11px}#sunPanel .tour-panel-head{margin-bottom:7px}#sunPanel .tour-panel-foot{margin-top:5px;padding-top:3px}}
+#sectionButton,#sunSection{color:var(--teal);font-weight:700}
+#sunSection{font-size:13px;margin-top:5px;text-decoration:underline;text-underline-offset:3px}
+.sectionBody{padding:20px 26px 24px;font-size:15px;word-break:keep-all}
+.fronts{display:flex;gap:5px;padding:4px;background:#edf5f2;border-radius:12px}
+.fronts button{flex:1;font-weight:650;height:36px;border-radius:9px}
+.fronts button[aria-pressed=true]{color:#fff;background:var(--teal)}
+.sectionBody label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:650;margin:16px 0}
+#roadMode{padding:8px 6px;border:1px solid #bbcec6;border-radius:8px;background:white;font-size:14px}
+#profileGraph{background:#f3f8f7;border-radius:12px}
+#profileSummary{display:block;margin:17px 0 7px;color:var(--deep);font-size:17px}
+.sectionBody p,.sectionBody a{margin-top:6px;color:#52655e;font-size:14px;line-height:1.55}
+.sectionBody a{display:inline-block;margin:12px 0 18px;font-weight:630;color:var(--teal)}
+#applyRoad{width:100%;height:48px}
+@media(max-width:480px){.sectionBody{padding:15px 17px;font-size:14px}#roadMode{font-size:13px}#orbit-tools button{padding:0 7px}}

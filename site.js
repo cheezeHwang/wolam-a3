@@ -1,9 +1,10 @@
+export {configureTerrain} from './landscape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import {buildBlocks} from './world.js';
 
-export function createSite(container, {dong, onSelect, onProject} = {}) {
+export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xadc6b6);
   scene.fog = new THREE.FogExp2(0xb5c7b2, .00075);
@@ -123,6 +124,15 @@ export function createSite(container, {dong, onSelect, onProject} = {}) {
   renderer.domElement.addEventListener('pointerup',onUp);
   fit();
   positionCamera();
+  if(pose){
+    top=pose.top;
+    controls.target.copy(pose.target);
+    controls.autoRotate=pose.rotate;
+    camera.position.copy(pose.position);
+    camera.zoom=pose.zoom;
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
   select(dong);
   function animate() {
     controls.update();
@@ -137,6 +147,7 @@ export function createSite(container, {dong, onSelect, onProject} = {}) {
 
   return {
     select,
+    getPose(){return {top,rotate:controls.autoRotate,target:controls.target.clone(),position:camera.position.clone(),zoom:camera.zoom}},
     zoom(factor){
       camera.zoom = THREE.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
       camera.updateProjectionMatrix();

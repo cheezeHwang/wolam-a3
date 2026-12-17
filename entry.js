@@ -52,9 +52,9 @@ export function addEntry(ctx) {
   // The 300 mm engineered stone tread sits flush with the hall.
   box(f.span,.02,.30,f.x,-.009,hall+.15,liner);
   box(f.span,-level,.02,f.x,level/2,f.step-.009,liner);
-  // 600 mm porcelain modules continue across the sill line into the store.
+  // Continue the 600 mm porcelain modules through the lowered entry finish.
   const grout=mat(0xbab3a8);
-  const floorLeft=isB?f.left:pantry.left, floorRight=isB?pantry.right:f.right;
+  const floorLeft=isB||pantry.large?f.left:pantry.left, floorRight=isB?pantry.right:f.right;
   for(let x=pantry.face+dir*.02;x>floorLeft&&x<floorRight;x+=dir*.60){
     box(.003,.001,pantry.rear-f.step,x,level+.0003,(pantry.rear+f.step)/2,grout,furniture,false);
   }
@@ -83,6 +83,17 @@ export function addEntry(ctx) {
       for(const offset of [-.012,.012])shoes.box(.007,1.97,.012,start+(isB?0:width)+offset,bottom+.99,.252,chrome);
     }
     start+=width;
+  }
+
+  if(pantry.extraShoe){
+    const {x,z,width,depth}=pantry.extraShoe;
+    const cabinet=place(x,z,Math.PI/2);
+    blocker(x,z,depth,width);
+    cabinet.box(width,2.30-level,depth-.02,0,(2.30+level)/2,-.01,liner);
+    for(const side of [-1,1]){
+      cabinet.box(width/2-.014,2.22,.019,side*width/4,level+1.12,depth/2-.01,closed);
+      cabinet.box(.012,.22,.027,side*.038,1.02,depth/2+.014,chrome);
+    }
   }
 
   // Sale notice lists the optional partition, but supplies no hardware dimensions.
@@ -180,7 +191,7 @@ export function addEntry(ctx) {
         }
       }
     }
-    const centerX=across?center:pantry.large?8.54:(store.left+store.right)/2;
+    const centerX=across&&!pantry.large?center:(store.left+store.right)/2;
     const centerZ=across?(store.front+store.rear)/2:center;
     cylinder(.072,.072,.023,centerX,2.284,centerZ,M.light,ctx.ceiling);
     const pantryLight=new THREE.PointLight(0xffefda,.33,1.83,1.7);
@@ -196,7 +207,7 @@ export function addEntry(ctx) {
       for(const {pivot,side} of hinges)pivot.rotation.y=side*shut*Math.PI/2;
     };
   }
-  const entryDoor=fitStore(pantry);
+  const entryDoor=pantry.large?null:fitStore(pantry);
   const corridorDoor=pantry.corridor&&fitStore(pantry.corridor,true);
   ctx.positionPantryDoors=(x,z,overview)=>{
     if(screen.length){
@@ -204,13 +215,8 @@ export function addEntry(ctx) {
       const shut=overview?0:THREE.MathUtils.smoothstep(distance,.21,.51);
       for(const {leaf,stack,shift} of screen)leaf.position.x=stack-shift*shut;
     }
-    const h=pantry.corridor;
-    const through=pantry.large&&(
-      (x>=pantry.left&&x<=pantry.face&&z>=h.face&&z<=pantry.rear)||
-      (Math.abs(x-h.center)<h.leaf&&z>=h.face-.78&&z<h.face)||
-      (Math.abs(z-pantry.center)<pantry.leaf&&x>pantry.face&&x<=pantry.face+.78));
-    entryDoor(x,z,overview||through);
-    corridorDoor?.(x,z,overview||through);
+    entryDoor?.(x,z,overview);
+    corridorDoor?.(x,z,overview);
   };
 
   // The two folding shelves share a pair of vertical carriers above the washer.

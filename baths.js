@@ -10,11 +10,6 @@ export function addBaths(ctx) {
   const cabinet = mat(0x9a9388, .49);
   const textile = mat(0xd0c7bb, .97);
   const soap = mat(0x6f7760, .36);
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xd5e5e1, opacity: .20, transparent: true, depthWrite: false,
-    roughness: .15, metalness: .06, side: THREE.DoubleSide,
-  });
-
   function fitRoom(room, index) {
     const { x0, x1, z0, z1, door, doorSide, doorWidth = .8, level = 0 } = room;
     const width = x1 - x0;
@@ -195,12 +190,6 @@ export function addBaths(ctx) {
       }
     } else {
       shower(right, .24, -.045);
-      const glassX = width - .304;
-      const glassZ = -.76;
-      box(.593, 1.973, .009, glassX, 1.006, glassZ, glass, back, false);
-      box(.018, 1.98, .023, width - .013, 1.003, glassZ, chrome, back);
-      box(.598, .016, .016, glassX, .028, glassZ, chrome, back);
-      obstruction(back, glassX, glassZ, .60, .025);
       box(.106, .008, .106, x0 + .31, .008, z1 - .27, graphite, roomGroup);
       for (let i = -2; i <= 2; i++) {
         box(.08, .003, .005, x0 + .31, .013, z1 - .27 + i * .015, chrome, roomGroup);

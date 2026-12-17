@@ -20,8 +20,8 @@ export function buildUnit(c) {
   const pantry=pantryLayout(B,o.pantry,H);
   const f=pantry.foyer;
   const wet=baths.map(b=>[b.x0,b.x1,b.z0,b.z1,b.level]);
-  wet.push([pantry.left,pantry.right,pantry.front,pantry.rear,pantry.level]);
-  wet.push([B?f.left-.50:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
+  if(!pantry.large)wet.push([pantry.left,pantry.right,pantry.front,pantry.rear,pantry.level]);
+  wet.push([B?f.left-.50:pantry.large?pantry.face:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
   wet.push(...(B?[[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
   const footprintRects=B?[[0,width,0,6.31],[12.6,width,6.31,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
@@ -152,13 +152,20 @@ export function buildUnit(c) {
       rect(h.left,h.center-half,h.face,h.front);
       rect(h.center+half,h.right,h.face,h.front);
     }
-    rect(h?h.outer:pantry.outer,9.19,pantry.rear,5.91,pantry.level);
+    rect(h?h.outer:pantry.outer,9.19,pantry.rear,5.91,pantry.large?0:pantry.level);
     if(!pantry.large){
       rect(pantry.outer,pantry.left,pantry.front,pantry.rear,pantry.level);
       rect(pantry.outer,pantry.face,pantry.hall,pantry.front);
     }
   }
-  rect(B?pantry.face:pantry.right,B?pantry.left:pantry.face,pantry.front,pantry.frameStart,pantry.level);
+  if(pantry.large){
+    const cabinetBack=pantry.face-pantry.extraShoe.depth;
+    rect(pantry.right,cabinetBack,pantry.corridor.face,pantry.rear);
+    rect(cabinetBack,pantry.face,pantry.corridor.face,pantry.frameStart);
+    rect(cabinetBack,9.19,pantry.rear,f.doorZ);
+  }else{
+    rect(B?pantry.face:pantry.right,B?pantry.left:pantry.face,pantry.front,pantry.frameStart,pantry.level);
+  }
   // The recessed living-room ceiling is 100 mm above the 2,300 mm main plane.
   const tx=B?10.52:5.40, tz=1.94, tw=B?2.45:2.4, td=B&&!variant?2.18:2.22;
   const cap=(l,r,f,b,h=2.3)=>box(r-l,.105,b-f,(l+r)/2,h+.0525,(f+b)/2,M.white,ceiling,true);

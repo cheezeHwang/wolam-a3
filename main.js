@@ -1,3 +1,5 @@
+import {groundEL,floorEL} from './levels.js';
+import {setupSection} from './section.js';
 import {units,areas,unitType,isMirrored,isDaycare} from './data.js';
 import {icon} from './icons.js';
 import {setupPhoto} from './aerial.js';
@@ -23,7 +25,7 @@ const tour = setupTourControls({
     options = next;
     if(view==='plan'){drawPlan();return}
     if(model) {
-      const visitStorage=storageChanged&&!overview&&(next.pantry!=='basic'||room.endsWith('팬트리'));
+      const visitStorage=storageChanged&&(room.endsWith('팬트리')||(!overview&&next.pantry!=='basic'));
       rebuildInterior(visitStorage?(next.pantry!=='basic'?'복도 팬트리':'현관 팬트리'):null);
     }
   },
@@ -95,12 +97,25 @@ function field(id,label,values,selected,format,update,formatOption=format){
   };
   $('fields').append(div);
 }
+let lowerRoad=false;
+function siteNotice(){
+  return dong+'동 지반고 '+groundEL(dong)+'m · '+floor+'층 바닥 약 '+floorEL(dong,floor).toFixed(1)+'m · '+(lowerRoad?'서측 도로 66m 가정':'LH 계획 기준');
+}
+setupSection({selected:()=>dong,apply(lower){
+  lowerRoad=lower;
+  if(view==='home')switchMode('site',model?.getPose());
+  else if(view==='inside'&&model){
+    model.configureTerrain(lower);
+    rebuildInterior();
+  }
+}});
 function sync(){
   const floors=Array.from({length:29},(_,i)=>29-i).filter(f=>Object.keys(units[dong]).some(l=>unitType(dong,f,l)));
   floor=floors.includes(floor)?floor:floor>floors[0]?floors[0]:floors.at(-1);
   const lines=Object.keys(units[dong]).map(Number).filter(l=>unitType(dong,floor,l));
   if(!lines.includes(line))line=lines[0];
   selectHomeType();
+  if(mode==='site')$('notice').textContent=siteNotice();
   $('fields').replaceChildren();
   field('dong','동 선택',buildings,dong,x=>x+'동',selectDong);
   field('floor','층 선택',floors,floor,x=>x+'층',x=>{floor=x;sync()});
@@ -142,7 +157,7 @@ async function loadScene(name,init){
   const id=++version;$("loading").hidden=false;
   try{
     const mod=name==='site'?await import('./site.js'):await import('./interior.js');
-    if(id===version)init(mod);
+    if(id===version){mod.configureTerrain(lowerRoad);init(mod)}
   }catch(error){
     console.error(error);
     $(name).replaceChildren();
@@ -155,15 +170,15 @@ async function loadScene(name,init){
 function orbitState(top,rotate){
   isTop=top;auto=rotate;toggle($('topView'),top);toggle($('auto'),auto);
 }
-function switchMode(next){
+function switchMode(next,pose){
   stop();mode=next;
   const site=next==='site';
   $('aerial').hidden=site;$('site').hidden=!site;$('orbit-tools').hidden=!site;
-  $('notice').textContent=site?'3D 단지의 건물과 주변 환경은 실제와 다를 수 있습니다.':'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
+  $('notice').textContent=site?siteNotice():'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
   all('[data-mode]').forEach(el=>toggle(el,el.dataset.mode===mode));
   if(!site){aerial.reset();return}
-  orbitState(false,false);
-  loadScene('site',mod=>{model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project})});
+  if(!pose)orbitState(false,false);
+  loadScene('site',mod=>{model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project,pose})});
 }
 all('[data-mode]').forEach(el=>el.onclick=()=>{if(mode!==el.dataset.mode)switchMode(el.dataset.mode)});
 clicked('topView',()=>{orbitState(!isTop,false);model?.setRotate(false);model?.setTop(isTop)});
@@ -269,7 +284,7 @@ function buildInterior(start, previousView, wasOverview=false){
   const selected=selectedHome();
   const sample={'55A1':[306,1001],'55A2':[301,1001],'55A-H':[306,1001],'55B1':[306,1002],'55B2':[301,1003]}[type];
   model=interiorFactory($('interior'),{type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],onRoomChange:activeRoom,mirrored:flipped(),options});
-  $('rooms').innerHTML=model.rooms.map(({name})=>'<button data-place="'+name+'">'+(name==='발코니'?'세탁실':options.pantry==='large'?name.replace(' 팬트리',' 입구'):name)+'</button>').join('');
+  $('rooms').innerHTML=model.rooms.map(({name})=>'<button data-place="'+name+'">'+(name==='발코니'?'세탁실':name)+'</button>').join('');
   all('[data-place]').forEach(el=>el.onclick=()=>go(el.dataset.place));
   model.setFurniture(furniture);
   syncFan();
