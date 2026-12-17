@@ -99,7 +99,7 @@ export function setupSection({selected,apply}){
     $('applyRoad').textContent=lower===active?'닫기':(lower?'서측 도로 66m 가정 적용':'LH 도로 계획고 적용');
   }
   function open(){
-    key=({ '#south':'south','#podium':'pair306','#b2':'south', '#fire':'303', '#gate':'entrance', '#decks':'pair306', '#cafe':'pair307', '#north-stair':'north', '#east':'east', '#north':'north' })[location.hash]||String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
+    key=String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
     draw();dialog.showModal();dialog.scrollTop=0;
   }
   for(const b of buttons)b.onclick=()=>{key=b.dataset.front;draw()};

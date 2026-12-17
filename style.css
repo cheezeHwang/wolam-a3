@@ -424,27 +424,119 @@ body.immersive{--head:0px}
   #sectionDialog .road-routes button{font-size:11px;padding:0 2px}
 }
 
-#siteView{border:0;border-left:1px solid #dbe4e1;background:#fff;color:#135449;border-radius:0 10px 10px 0;margin:0 6px;padding:0 6px 0 12px;height:31px;font-size:14px;font-weight:700;max-width:150px}
 #home.scenic #site,#home.scenic #pins{bottom:0}
 #home.scenic #finder{display:none}
 #findHome{position:absolute;left:var(--pad);bottom:var(--pad);color:var(--teal);font-size:14px;font-weight:720;gap:8px;padding:13px 17px}
 #home.scenic #notice{color:#fff;font-size:13px;bottom:26px;padding:0 200px;text-wrap:balance;line-height:1.5}
 #home.scenic:after{background:linear-gradient(0deg,rgba(21,36,21,.6),transparent 17%)}
-#pins .place{position:absolute;pointer-events:auto;transform:translate(-50%,-100%) translateY(-14px);background:#fff;border-radius:11px;box-shadow:0 2px 12px #102e3033;padding:8px 13px;font-size:14px;font-weight:700;color:#17463a;white-space:nowrap}
-#pins .place:after{content:"";position:absolute;height:15px;width:2px;background:inherit;left:50%;top:100%}
-#pins .place:hover,#pins .place.primary{background:var(--teal);color:white}
-#pins .place.water{color:#125462;background:#dbf4f7}
-#pins .place.b2num{padding:4px 8px;font-size:12px}
-@media(max-width:990px){#orbit-tools button{padding:0 9px;font-size:13px}#siteView{font-size:13px;padding:0 4px;max-width:112px}}
-@media(max-width:790px){
- #home:has(#siteView:not([hidden])) [data-mode=site]{display:none}
- #siteView{background:var(--teal);border:none;color:white;border-radius:9px;margin:0;height:34px;padding:0 6px;max-width:135px}
- #siteView option{color:#202b26;background:white}
- #findHome{bottom:55px;font-size:13px;padding:10px 14px}
- #home.scenic #notice{padding:0 12px;bottom:12px;font-size:11px}
- #pins .place{font-size:12px;padding:6px 9px}
+/* A3 overview and free flight share one canvas and one set of scene tools. */
+#home.scenic #site{mask-image:none}
+#motion{padding:0 10px;position:relative}
+#motion:before{content:"";position:absolute;left:-2px;inset-block:9px;border-left:1px solid var(--line)}
+#motion svg{width:17px;display:block}
+#home.flying:after{background:linear-gradient(to top,#0e292580,transparent 24%)}
+#home.flying #site canvas{cursor:grab;outline:none}
+#home.flying #site canvas.looking{cursor:grabbing}
+#flightHud{position:absolute;inset:0;z-index:3;pointer-events:none;color:white;user-select:none;-webkit-user-select:none;--edge:max(30px,var(--pad));--base:max(32px,env(safe-area-inset-bottom));--stick:120px;--opaque:#112d29db}
+#moveStick,#altitudeControl,.instruments{background:var(--opaque);box-shadow:0 3px 14px #0b281e30,inset 0 0 0 1px #f0fffc47;backdrop-filter:blur(12px)}
+#moveStick,#altitudeControl{position:absolute;bottom:var(--base);touch-action:none;pointer-events:auto}
+#moveStick{left:var(--edge);width:var(--stick);height:var(--stick);border-radius:50%;display:grid;place-items:center;cursor:grab}
+#moveStick.held{cursor:grabbing}
+#moveStick>svg{position:absolute;width:18%;height:18%;pointer-events:none;stroke-width:2.2}
+#moveStick>svg:nth-child(1){top:4%;transform:rotate(180deg)}
+#moveStick>svg:nth-child(2){right:4%;transform:rotate(-90deg)}
+#moveStick>svg:nth-child(3){bottom:4%}
+#moveStick>svg:nth-child(4){left:4%;transform:rotate(90deg)}
+#stickKnob{width:38%;height:38%;border-radius:50%;background:#f9fffe;box-shadow:0 3px 8px #0004,inset 0 -3px 4px #25685e35;pointer-events:none;display:grid;place-items:center}
+#stickKnob:before{content:"";background:var(--teal);border-radius:50%;width:24%;height:24%}
+#moveStick:not(.held) #stickKnob{transition:transform .13s ease-out}
+#moveStick.held #stickKnob{background:#91ebce}
+#altitudeControl{right:var(--edge);border-radius:30px;overflow:hidden}
+#altitudeControl button{width:55px;height:calc(var(--stick) / 2);color:#fff;display:flex;touch-action:none}
+#altitudeControl button+button{border-top:1px solid #f4fff945}
+#altitudeControl button:hover,#altitudeControl button.held{background:#00876c}
+#altitudeControl button svg{width:24px;height:24px;stroke-width:2}
+#altitudeControl button:last-child svg{transform:rotate(180deg)}
+#telemetry{position:absolute;left:50%;bottom:calc(var(--base) + 5px);transform:translateX(-50%);white-space:nowrap;text-align:center}
+.instruments,.instruments>span,.desktopHint{display:flex;align-items:center;justify-content:center}
+.instruments{border-radius:14px;font-size:14px;padding:14px 4px;font-variant-numeric:tabular-nums}
+.instruments>span{padding:0 15px;gap:7px;line-height:18px;font-weight:500}
+.instruments>span+span{border-left:1px solid #ffffff40}
+.instruments b{font-weight:670}
+#headingArrow{color:#8cf4cf}
+.desktopHint,.touchHint{font-size:13px;font-weight:540;text-shadow:0 1px 5px #04130fee,0 1px 3px #04130faa;margin-top:13px;gap:6px}
+.desktopHint kbd{font:inherit;font-weight:680;letter-spacing:.05em;padding:3px 5px;border-radius:5px;border:1px solid #ffffff80;background:#142d2866}
+.desktopHint kbd:not(:first-child),.desktopHint span{margin-left:8px}
+.touchHint{display:none}
+@media(pointer:coarse),(max-width:790px){
+  .touchHint{display:block}
+  .desktopHint{display:none}
 }
-@media(max-width:480px){#siteView{max-width:102px;height:30px;font-size:12px}#orbit-tools button{font-size:12px;padding:0 7px}}
-@media(max-width:390px){#siteView{max-width:93px}#modes button{padding:0 7px}#orbit-tools button{padding:0 5px}}
-@media(max-width:359px){#siteView{max-width:78px}#modes button svg{display:none}}
-@media(max-height:495px) and (orientation:landscape){#findHome{bottom:10px}}
+@media(max-width:1050px){
+  #orbit-tools button,#modes button{padding:0 10px;font-size:14px}
+  #flightHud{--stick:109px;--edge:22px}
+}
+@media(max-width:790px){
+  #modes button,#orbit-tools button{font-size:13px;padding:0 10px}
+  #findHome{bottom:55px;font-size:13px;padding:10px 14px}
+  #home.scenic #notice{padding:0 12px;bottom:12px;font-size:11px}
+  #flightHud{--stick:102px;--base:max(22px,env(safe-area-inset-bottom));--edge:17px}
+  #altitudeControl button{width:51px}
+  .instruments{font-size:13px;padding:11px 1px}
+  .instruments>span{padding:0 10px;gap:4px}
+  .touchHint{font-size:12px}
+}
+@media(max-width:640px){
+  #modes button,#orbit-tools button{padding:0 8px;font-size:12px}
+  #telemetry{bottom:var(--base)}
+  .instruments{font-size:12px}
+  .instruments>span{padding:0 9px}
+  #moveStick,#altitudeControl{bottom:calc(var(--base) + 80px)}
+  #flightHud{--stick:98px}
+  .touchHint{margin-top:9px;font-size:11px}
+}
+@media(max-width:480px){
+  #modes button{padding:0 11px}
+  #orbit-tools button{padding:0 7px}
+  #orbit-tools svg{width:14px}
+  #modes button{padding:0 8px}
+  #modes svg{display:none}
+}
+@media(max-width:530px){
+  #site-tools .stack button,#site-tools .square{width:34px;height:38px}
+  #site-tools{gap:6px}
+}
+@media(max-width:379px){
+  #modes button{padding:0 6px}
+  #site-tools .stack button,#site-tools .square{width:31px;height:38px}
+}
+@media(max-width:360px){
+  #home #site-tools{right:9px;gap:4px}
+  #home #modes{left:9px}
+  #modes button,#orbit-tools button{padding:0 6px}
+  #orbit-tools #motion svg{display:block}
+}
+@media(max-height:610px){
+  #flightHud{--base:14px;--edge:15px;--stick:90px}
+  #altitudeControl button{width:46px}
+  .instruments{font-size:12px;padding:10px 0}
+  .instruments>span{padding:0 8px}
+  .desktopHint,.touchHint{display:none}
+  #findHome{bottom:12px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  #orbit-tools{right:var(--pad);left:auto;top:var(--pad)}
+  #orbit-tools button,#modes button{padding:0 6px;font-size:12px}
+  #orbit-tools svg,#modes svg{display:none}
+  #orbit-tools #motion svg{display:block}
+  #home #site-tools,#home.flying #site-tools{top:44%;gap:5px}
+  #home.flying #site-tools{display:flex;flex-flow:row-reverse;top:56px;transform:none}
+  #home.flying #site-tools .stack{flex-direction:row}
+  #home.flying #site-tools .stack button+button:before{top:6px;bottom:6px;left:0;right:auto;border-left:1px solid var(--line);border-top:0}
+  #moveStick,#altitudeControl{bottom:var(--base)}
+  #flightHud{--stick:82px}
+}
+@media(max-height:490px) and (orientation:landscape) and (max-width:540px){
+  #orbit-tools{left:var(--pad);right:auto;top:52px}
+  #home.flying #site-tools{top:10px}
+}

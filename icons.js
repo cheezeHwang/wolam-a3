@@ -1,5 +1,10 @@
 /* Lucide icons, ISC License, see assets/lucide-LICENSE.txt */
 const paths={
+  drone:'<circle cx="5.6" cy="5.6" r="3.4"/><circle cx="18.4" cy="5.6" r="3.4"/><circle cx="5.6" cy="18.4" r="3.4"/><circle cx="18.4" cy="18.4" r="3.4"/><path d="m6 6 12 12M6 18 18 6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.6" fill="currentColor"/>',
+  rise:'<path d="m5 12 7-7 7 7m-7-7v14"/>',
+  bearing:'<path d="m12 2 8 19-8-4-8 4z" fill="currentColor"/>',
+  pause:'<path d="M8 5v14M16 5v14" stroke-width="3.2"/>',
+  play:'<path d="m6 4 13 8-13 8z" fill="currentColor"/>',
   "circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /> <path d=\"M12 17h.01\" />",
   "maximize": "<path d=\"M8 3H5a2 2 0 0 0-2 2v3\" /> <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" /> <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" /> <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />",
   "minimize": "<path d=\"M8 3v3a2 2 0 0 1-2 2H3\" /> <path d=\"M21 8h-3a2 2 0 0 1-2-2V3\" /> <path d=\"M3 16h3a2 2 0 0 1 2 2v3\" /> <path d=\"M16 21v-3a2 2 0 0 1 2-2h3\" />",

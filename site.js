@@ -2,11 +2,13 @@ export {configureTerrain} from './landscape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import {addFireEngine} from './engine.js';
-import {b2Point} from './neighbour.js';
+import {createSiteRenderer} from './site-renderer.js';
+import {createFlight} from './flight.js';
+import {addTraffic} from './traffic.js';
+import {addPedestrians} from './pedestrians.js';
 import {buildBlocks} from './world.js';
 
-export function createSite(container, {dong, onSelect, onProject, pose, engine=true} = {}) {
+export function createSite(container, {dong, onSelect, onProject, pose, view, motion=true} = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xadc6b6);
   scene.fog = new THREE.FogExp2(0xb5c7b2, .00025);
@@ -46,44 +48,15 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
   scene.add(sun);
 
   const {front,back,end,pick,anchors,selectable}=buildBlocks(scene,renderer);
-  const truck=addFireEngine(scene);
-  truck.visible=engine;
-  const distance = 1190;
-  let approach=location.hash;
-  const mobile=innerWidth<791;
-  // [target in metres, azimuth, polar angle, zoom]
-  const views={
-    '#district':[[128,6,20],-.73,.79,mobile?.36:.252],
-    '#market':[[162,4,60],-.29,.72,mobile?1.3:1.1],
-    '#b2':[[0,24,230],-.72,.80,mobile?1.1:.74],
-    '#podium':[[-11,5,-24],.88,.53,4.25],
-    '#fire':[[65,-1,17],.24,.41,5],
-    '#south':[[96,-5,248],1.42,.82,mobile?.92:1.04],
-    '#west':[[-26,mobile?39:24,-16],-1.70,1.09,1],
-    '#east':[[72,mobile?37:19,31],1.41,1.09,1],
-    '#north':[[0,mobile?38:22,-62],2.81,1.09,1],
-    '#gate':[[76,-4.8,128],1.10,.96,4.7],
-    '#decks':[[4,5,1],1.1,.37,mobile?2.32:2.07],
-    '#cafe':[[-22,3,17],1.82,.55,4.05],
-    '#north-stair':[[-10,2,-70],2.36,1.09,4.55]
-  };
-  const areas={
-    '#district':[
-      ['월암 A3',0,40,2,'#a3','primary'],['디에트르 B2',-26,51,241,'#b2'],
-      ['상업용지',138,15,35,'#market'],['하천 1',211,0,160,'#market','water'],
-      ['초등학교 용지',295,15,38,'#market'],['단독주택 용지',478,10,34],
-      ['A1',199,45,-310],['A2',415,45,-267]
-    ],
-    '#market':[['상업 1',147,14,-6],['상업 2',129,14,47],['근린생활 3',172,11,72],
-      ['주차장 2',133,-7,107],['하천 1',214,0,90,null,'water'],['초등학교 용지',285,6,37]],
-    '#b2':[[201,309,550,8],[202,304,447,29],[203,304,300,29],[204,277,217,29],
-      [205,426,309,28],[206,420,393,29],[207,391,506,26]].map(([id,u,v,n])=>{
-        const [x,z]=b2Point(u,v);return [id+'동',x,n*2.9+5,z,null,'b2num'];
-      }),
-    '#decks':[['어린이집',0,3,-8],['주민공동시설 3',-16,2,-24,'#podium'],['주민카페',-26,15,22,'#cafe'],['중앙광장',19,1,12]],
-  };
-  const orbitTarget=new THREE.Vector3();
-  let top = approach==='#garden';
+  const actors=new THREE.Scene();
+  const cars=addTraffic(actors);
+  const walkers=addPedestrians(actors);
+  const paintScene=createSiteRenderer(renderer,scene,actors);
+  const canvas=renderer.domElement;
+  canvas.tabIndex=0;
+  const flight=createFlight(scene,canvas);
+  let flying=false,top=false,moving=motion,elapsed=pose?.elapsed??0;
+  const distance=1190;
   const projected = new THREE.Vector3();
   let width, height;
   function fit() {
@@ -98,20 +71,19 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
     camera.bottom = -span/2;
     camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
+    flight.fit(width,height);
   }
   function positionCamera() {
-    const [target,azimuth,angle,zoom]=views[approach]||[[0,30,0],-.99,.91,1];
-    orbitTarget.set(...target);
-    const polar=top ? .01 : angle, bearing=top ? 0 : azimuth;
-    const scale=Math.min((width-36)/208,Math.max(height*.48,height-(approach==='#garden'?144:278))/264);
-    const center=top?new THREE.Vector3(1,3,10+(approach==='#garden'?(mobile?-27:0):36)/scale):orbitTarget;
+    const polar=top?.01:.91,bearing=top?0:-.99;
+    const scale=Math.min((width-36)/208,Math.max(height*.48,height-144)/264);
+    const center=top?new THREE.Vector3(1,3,10+(width<791?-27:0)/scale):new THREE.Vector3(0,30,0);
     controls.target.copy(center);
     camera.position.set(
       center.x + distance*Math.sin(polar)*Math.sin(bearing),
       center.y + distance*Math.cos(polar),
       center.z + distance*Math.sin(polar)*Math.cos(bearing),
     );
-    camera.zoom=top?scale*(camera.top-camera.bottom)/height:zoom;
+    camera.zoom=top?scale*(camera.top-camera.bottom)/height:1;
     camera.updateProjectionMatrix();
     controls.update();
   }
@@ -121,26 +93,24 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
     }
     requestRender = true;
   }
-  function project() {
+  function project(activeCamera) {
     if(!onProject) return;
-    const places=top?[]:(areas[approach]||[]).map(([label,x,y,z,key,kind])=>{
-      projected.set(x,y,z).project(camera);
-      return {label,key,kind,x:(projected.x*.5+.5)*width,y:(.5-projected.y*.5)*height};
-    });
-    onProject(Object.entries(anchors).map(([id,point]) => {
-      projected.copy(point).project(camera);
-      return {dong:Number(id),x:(projected.x*.5+.5)*width,y:(.5-projected.y*.5)*height};
-    }),places);
+    onProject(Object.entries(anchors).map(([id,point])=>{
+      projected.copy(point).project(activeCamera);
+      const x=(projected.x*.5+.5)*width,y=(.5-projected.y*.5)*height;
+      const hidden=Math.abs(projected.z)>1||x<0||x>width||y<0||y>height+140;
+      return {dong:Number(id),x,y,hidden};
+    }));
   }
   let requestRender = true;
   let frame;
   let down;
   const raycaster = new THREE.Raycaster();
   function onDown(event) {
-    if(event.button===0) down = [event.clientX,event.clientY];
+    if(!flying&&event.button===0) down = [event.clientX,event.clientY];
   }
   function onUp(event) {
-    if(!down || event.button!==0) return;
+    if(flying || !down || event.button!==0) return;
     const drag = Math.hypot(event.clientX-down[0],event.clientY-down[1]);
     down = null;
     if(drag>6) return;
@@ -166,70 +136,80 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
   controls.addEventListener('change',invalidate);
   renderer.domElement.addEventListener('pointerdown',onDown);
   renderer.domElement.addEventListener('pointerup',onUp);
-  fit();
-  positionCamera();
-  if(pose){
-    top=pose.top;
-    controls.target.copy(pose.target);
-    controls.autoRotate=pose.rotate;
-    camera.position.copy(pose.position);
-    camera.zoom=pose.zoom;
-    camera.updateProjectionMatrix();
-    controls.update();
-  }
-  select(dong);
-  function animate() {
-    controls.update();
-    if(requestRender){
-      renderer.render(scene,camera);
-      project();
-      requestRender = false;
+  function setView(key,stored){
+    top=key==='#garden';flying=key==='#drone';
+    down=null;
+    controls.autoRotate=false;
+    controls.enabled=!flying;
+    canvas.setAttribute('aria-label',flying?'드론 뷰. WASD 이동, Q 하강, E 상승, 방향키로 둘러보기':'월암 A3 3D 단지');
+    fit();
+    flight.setActive(flying,stored?.flight);
+    if(!flying||!stored)positionCamera();
+    if(stored){
+      controls.target.copy(stored.target);
+      controls.autoRotate=stored.rotate&&!flying;
+      camera.position.copy(stored.position);
+      camera.zoom=stored.zoom;
+      camera.updateProjectionMatrix();
+      controls.update();
     }
-    frame = requestAnimationFrame(animate);
+    invalidate();
   }
-  frame = requestAnimationFrame(animate);
+  setView(view,pose);
+  select(dong);
+  let previous=0,lastDraw=-Infinity;
+  function animate(now) {
+    frame=requestAnimationFrame(animate);
+    const dt=previous?Math.min((now-previous)/1000,.16):0;
+    previous=now;
+    if(document.hidden)return;
+    if(flying){
+      if(flight.update(dt))invalidate();
+    }else controls.update(dt);
+    // Slow the idle street animation down to 24 fps. User input and camera
+    // moves can still render on every display refresh.
+    if(moving)elapsed+=dt;
+    if(!requestRender&&(!moving||now-lastDraw<1000/24-1))return;
+    const current=flying?flight.camera:camera;
+    cars(elapsed);walkers(elapsed);
+    paintScene.render(current,requestRender);
+    if(requestRender)project(current);
+    lastDraw=now;
+    requestRender=false;
+  }
+  frame=requestAnimationFrame(animate);
 
   return {
-    select,
-    setView(key){
-      approach=key;controls.autoRotate=false;top=key==='#garden';
-      fit();positionCamera();invalidate();
-    },
-    getPose(){return {top,rotate:controls.autoRotate,target:controls.target.clone(),position:camera.position.clone(),zoom:camera.zoom}},
+    select,setView,
+    getPose(){return {top,rotate:controls.autoRotate,target:controls.target.clone(),position:camera.position.clone(),
+      zoom:camera.zoom,flight:flying?flight.pose():null,elapsed}},
     zoom(factor){
-      camera.zoom = THREE.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
+      if(flying){flight.zoom(factor);return}
+      camera.zoom=THREE.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
       camera.updateProjectionMatrix();
       invalidate();
     },
     reset(){
-      top = approach==='#garden';
-      positionCamera();
+      if(flying)flight.reset();else positionCamera();
       invalidate();
     },
-    setTop(enabled){
-      top = enabled;
-      positionCamera();
-      invalidate();
-    },
-    setEngine(enabled){
-      truck.visible=enabled;
-      renderer.shadowMap.needsUpdate=true;
-      invalidate();
-    },
+    setMotion(enabled){moving=enabled;invalidate()},
     setRotate(enabled){
-      controls.autoRotate = enabled;
+      controls.autoRotate=enabled&&!flying;
       invalidate();
     },
     dispose(){
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
+      flight.dispose();
       renderer.domElement.removeEventListener('pointerdown',onDown);
       renderer.domElement.removeEventListener('pointerup',onUp);
       const geometries = new Set();
       const materials = new Set();
       const textures = new Set([front,back,end]);
-      scene.traverse(object => {
+      paintScene.dispose();
+      for(const root of [scene,actors])root.traverse(object => {
         if(!object.isMesh) return;
         geometries.add(object.geometry);
         for(const material of [object.material].flat()){

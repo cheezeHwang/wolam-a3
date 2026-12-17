@@ -22,17 +22,39 @@
   <div class="world" id="aerial"><img alt="의왕월암 A3 단지 예시 조감도" id="picture" draggable="false" fetchpriority="high"></div>
   <div class="world" id="site" hidden></div>
   <div id="pins"></div>
-  <div class="switch floating" id="modes"><button class="active" data-mode="aerial"><i data-i="image"></i>조감도</button><button data-mode="site"><i data-i="box"></i>3D 단지</button><select id="siteView" hidden aria-label="3D 시점 선택">
-    <option value="#a3">A3 전체</option><option value="#garden">A3 배치도</option>
-    <option value="#district">월암지구</option><option value="#market">상가와 하천</option>
-    <option value="#gate">주출입구</option><option value="#north-stair">부출입구</option>
-    <option value="#podium">306동 소방도로</option><option value="#cafe">주민카페</option>
-    <option value="#decks">어린이집</option><option value="#fire">303동 소방차</option>
-    <option value="#b2">디에트르 B2</option><option value="#south">남측 도로</option>
-    <option value="#west">서측</option><option value="#east">동측</option><option value="#north">북측</option>
-  </select></div>
+  <div class="switch floating" id="modes" role="group" aria-label="단지 보기">
+    <button class="active" data-mode="aerial" aria-pressed="true"><i data-i="image"></i>조감도</button>
+    <button data-mode="site" aria-pressed="false"><i data-i="box"></i>3D 단지</button>
+    <button data-mode="drone" aria-pressed="false"><i data-i="drone"></i>드론 뷰</button>
+  </div>
   <button id="findHome" class="floating" hidden><i data-i="building-2" data-size="18"></i>우리 집 찾기<i data-i="chevron-right" data-size="15"></i></button>
-  <div id="orbit-tools" class="switch floating" hidden><button id="sectionButton" aria-haspopup="dialog">도로 단면</button><button id="topView"><i data-i="map"></i>위에서 보기</button><button id="engine" class="active" aria-pressed="true" title="303동 앞 소방차 배치 예시 표시 또는 숨기기">소방차</button><button id="auto"><i data-i="rotate-3d"></i>자동 회전</button></div>
+  <div id="orbit-tools" class="switch floating" hidden>
+    <button id="sectionButton" aria-haspopup="dialog">도로 단면</button>
+    <button id="topView"><i data-i="map"></i>위에서 보기</button>
+    <button id="auto"><i data-i="rotate-3d"></i>자동 회전</button>
+    <button id="flightGuide" aria-haspopup="dialog" hidden><i data-i="circle-help"></i>비행 조작법</button>
+    <button id="motion" aria-label="보행자와 차량 일시 정지" title="보행자와 차량 일시 정지"><i data-i="pause"></i></button>
+  </div>
+  <div id="flightHud" hidden>
+    <div id="moveStick" role="group" aria-label="이동 조이스틱. 드래그하거나 WASD 키로 이동하세요">
+      <i data-i="chevron-down"></i><i data-i="chevron-down"></i><i data-i="chevron-down"></i><i data-i="chevron-down"></i>
+      <span id="stickKnob"></span>
+    </div>
+    <div id="altitudeControl" role="group" aria-label="고도 조절">
+      <button data-rise="1" aria-label="상승" title="상승 (E)"><i data-i="rise"></i></button>
+      <button data-rise="-1" aria-label="하강" title="하강 (Q)"><i data-i="rise"></i></button>
+    </div>
+    <div id="telemetry">
+      <div class="instruments">
+        <span><span id="headingArrow"><i data-i="bearing" data-size="18"></i></span><b id="headingText">북 000°</b></span>
+        <span>지상 <b id="flightHeight"></b></span>
+        <span><b id="flightSpeed"></b></span>
+        <span><b id="flightZoom"></b></span>
+      </div>
+      <div class="desktopHint"><kbd>WASD</kbd> 이동 <kbd>Q</kbd> 하강 <kbd>E</kbd> 상승 <span>드래그로 시선 이동</span></div>
+      <div class="touchHint">왼쪽 이동 · 화면 드래그로 둘러보기 · 오른쪽 고도</div>
+    </div>
+  </div>
   <div class="tools" id="site-tools">
     <div class="stack floating"><button data-zoom="1.22" title="확대" aria-label="확대"><i data-i="plus"></i></button><button data-zoom="0.82" title="축소" aria-label="축소"><i data-i="minus"></i></button><button data-reset title="시점 초기화" aria-label="시점 초기화"><i data-i="rotate-ccw"></i></button></div>
     <button class="floating square" id="showPins" aria-label="동 번호 숨기기" title="동 번호 숨기기" aria-pressed="true"><i data-i="eye"></i></button>
@@ -177,10 +199,11 @@
 <dialog id="help"><div class="modalhead"><h2>이용 안내</h2><button aria-label="닫기" class="square" id="close"><i data-i="x"></i></button></div>
 <div class="guideContent">
 <h3><i data-i="building-2"></i>우리 집 찾기</h3><p>조감도에서 동 번호를 누르거나 아래에서 동·층·호수를 선택하세요. 타입을 누르면 평면도를, 세대 입장을 누르면 실내를 볼 수 있어요. 마지막으로 선택한 세대는 이 기기에 저장됩니다.</p>
-<h3><i data-i="orbit"></i>3D 단지</h3><p>마우스나 손가락으로 드래그해 회전하고, 휠이나 두 손가락으로 확대·축소하세요. 눈 모양 버튼으로 동 번호를 숨길 수 있어요. 위에서 보기를 누르면 북쪽이 위로 옵니다. 소방차 버튼으로 303동 앞 예시 차량을 켜거나 끌 수 있습니다. 소방차 전용구역 16곳과 길, 조경은 배치도를 보고 추정한 위치입니다.</p>
+<h3><i data-i="orbit"></i>3D 단지</h3><p>마우스나 손가락으로 회전하고 휠이나 두 손가락으로 확대·축소하세요. 위에서 보기를 누르면 북쪽이 위로 옵니다. 눈 모양 버튼은 동 번호를, 재생 버튼은 보행자와 차량의 움직임을 제어합니다. 소방차는 303동 앞 전용구역에 항상 주차되어 있습니다. 차량과 보행자의 이동은 연출한 예시입니다.</p>
+<h3 id="flightHelp"><i data-i="drone"></i>드론 뷰</h3><p>화면을 드래그해 시선을 돌리세요. 왼쪽 조이스틱을 움직이면 바라보는 방향을 기준으로 앞뒤와 좌우로 이동합니다. 오른쪽 위아래 버튼은 고도를, 두 손가락이나 마우스 휠은 확대 배율을 바꿉니다.</p><p>키보드에서는 W·A·S·D로 이동하고 E로 상승, Q로 하강합니다. Shift를 함께 누르면 빨라집니다. 방향키로 시선을 조절할 수 있습니다. 원형 화살표를 누르면 처음 비행 위치로 돌아갑니다. 세대를 선택하려면 3D 단지를 누르세요.</p>
 <h3><i data-i="footprints"></i>실내 둘러보기</h3><p>화면을 드래그해 시선을 돌리고 바닥을 누르거나 방향키와 WASD 키로 이동하세요. 평면도나 하단 목록에서 방을 고르면 바로 이동합니다. 상자 모양 버튼은 세대 전체를 위에서 보여 줍니다. 팬트리에 다가가면 두 문짝이 출입구 바깥쪽으로 열립니다. 거실 옵션에서 실링팬을 설치하면 선풍기 모양 버튼으로 회전을 켜고 끌 수 있습니다.</p>
 <h3><i data-i="sun"></i>시간대별 일조</h3><p>날짜를 고르고 그래프를 누르거나 슬라이더를 움직여 보세요. 의왕월암의 태양 위치와 동·호별 창 방향, 층수와 주변 동의 그림자를 반영합니다. 전면 창에 직사광이 닿는 면적 비율을 10분 간격으로 추정하고, 일부라도 햇빛이 닿는 구간을 합해 하루 일조 시간을 표시합니다. 디에트르 반영을 켜고 끄면 창밖 건물과 그래프가 함께 바뀝니다. 변화량은 같은 날 디에트르가 없을 때와 비교한 값입니다. 주요 부대시설과 일부 상가의 외곽도 반영합니다. 기상과 수목, 먼 건물과 장식물은 계산에서 제외했습니다. 조도·일사량 실측이나 법적 일조 판정에는 사용할 수 없습니다.</p>
-<h3>3D 단지와 월암지구</h3><p>3D 단지 옆 메뉴에서 주출입구, 부출입구, 어린이집, 306동 소방도로, 주민카페를 선택하면 해당 위치로 이동합니다. 306동 소방도로는 주민공동시설 3 위 69m에, 어린이집 쪽 보행로는 64m에 있습니다. 동별 1호 라인과 승강기 코어의 연결 및 최고층을 보려면 위에서 보기를 눌러 보세요. 우리 집 찾기로 돌아가면 동과 호수를 고를 수 있습니다.</p>
+<h3>단지 배치와 주변</h3><p>306동 소방도로는 주민공동시설 3 위 69m에, 어린이집 쪽 보행로는 64m에 있습니다. 3D 단지에서 도로 단면을 열면 주변 도로와 각 동의 높이를 비교할 수 있습니다. 드론 뷰의 지상 높이는 모델 지형을 기준으로 계산합니다. 실제 비행이나 측량용으로 사용할 수 없습니다.</p>
 <h3>동별 높이와 도로</h3><p>구조도 323~325쪽과 동별 단면도를 대조해 305·306·307동은 지반고 69m, 나머지 동은 64m로 계산합니다. 1층 바닥은 지면 위 0.8m, 층간 높이는 2.8m로 가정했습니다. LH 공사계획평면도 C-E-001의 계획고를 따라 북측 도로는 서쪽 69.99m에서 동쪽 59.13m로, 동측 도로는 남쪽 55.76m까지 낮아집니다. 주출입구에서 디에트르 남쪽까지 도로를 따라 약 322m를 표고 55.76m로 가정했습니다. 도로 단면의 디에트르 남측에서 LH 계획고와 비교할 수 있습니다. 동측 주출입구는 문주 지반 55.95m를 거쳐 경사로 입구 55.80m로 연결됩니다. 306·307동 하부에는 주민공동시설이 있으며 일부 구간의 지반은 68.5m입니다. 307·308동 사이 주민카페 연결부 아래 계단의 높이는 3.5m이며 북측 부출입구의 계단은 64m와 69m 지반을 연결합니다. 외관과 조경 경계, 계단의 접속 위치는 추정입니다. 서측은 덕영대로 약 71~73m와 2020년 현황도 등고선을 참고해 306동 앞 녹지 약 74m, 307동 앞 약 76m, 그 남쪽 약 78m를 가정했습니다. 3D 단지의 도로 단면에서 서측 도로가 단지보다 3m 낮은 가정도 비교할 수 있습니다. 실제 도로 공사와 조경에 따라 달라질 수 있으며 계획 방음벽은 정확한 위치와 구간을 확인할 수 없어 반영하지 않았습니다.</p><h3>왕송호수 조망</h3><p>일조·조망에서 창가 보기를 누르면 거실 창 앞 눈높이 1.53m에서 호수 방향을 바라봅니다. 지형과 A3·디에트르 건물에 가리는 수면을 추정합니다. 창 방향에 따라 호수가 시야에 들지 않을 수 있습니다. 307동 2701호와 301동 304호에서 비교해 보세요.</p>
 <h3><i data-i="settings-2"></i>옵션 비교</h3><p>기본형과 전시형을 같은 시점에서 비교하거나 항목별로 조합할 수 있습니다. 거실은 평천장 직부등 또는 간접조명 우물천장으로 바꿀 수 있습니다. 실링팬은 우물천장에서만 설치할 수 있습니다. 침실 통합은 사이 벽과 출입구를 바꿉니다. 기본형에는 냉장고 2대, 확장형에는 1대와 연장 상판을 배치했습니다. 냉장고는 크기를 가늠하기 위한 예시 가전입니다. 기본 색은 웜 아이보리이며 옵션에서 변경한 색은 이 기기에 저장됩니다. 기본형에는 싱크대 옆 냉장고장 한 칸을 키 큰 수납장으로 바꾸는 유상 옵션도 있습니다. 수납장은 처음에 닫혀 있으며 수납장 문 열기를 체크하면 내부가 보입니다. 아일랜드 식탁 설치 여부는 주방 구성과 별도로 선택할 수 있습니다.</p><h3>현관과 TV 벽</h3><p>옵션에서 현관과 TV 벽을 바로 볼 수 있습니다. 2023년 도면의 기본 현관에는 중문이 없으며 이후 모집공고의 유상 중문을 3연동 유리문으로 가정했습니다. 거실 아트월은 기본 타일과 광폭타일을 비교할 수 있습니다.</p><h3>A1·A2 팬트리 구성</h3><p>기본형은 현관에서 출입합니다. 확장형 분할은 복도와 현관에 각각 문을 두고 가운데를 벽으로 나눕니다. 확장형은 복도 쪽 문으로만 들어갑니다. 기존 현관 팬트리 문 자리에는 신발장을 추가하고, 내부에는 ㄱ자 선반을 둡니다. 추가 신발장과 선반의 세부 치수는 추정값입니다.</p><p> 전시형은 견본주택을 참고해 구성했으며 실제 공급 옵션 조합과 다를 수 있습니다. 55A-H에서는 기본 평면과 가구를 유지하며 거실 옵션을 바꿀 수 있습니다.</p>
 <div class="sources"><h4>자료와 표현 범위</h4><p>의왕월암 A-3 신혼희망타운의 비공식 모델하우스입니다. 2023년 7월 LH 단위세대·구조 설계도와 팸플릿 동호배치도를 참고했습니다. 평면 치수는 설계 기준선 간 거리(mm)이며 마감 후 실측 크기와 차이가 있습니다. 조감도는 AI로 제작했으며 건물 위치, 조망, 마감재, 가구, 치수와 조명은 실제와 다를 수 있습니다.</p><p>A타입 견본주택 방문 사진을 참고해 거실 실링팬, 주방 아일랜드와 수납장, 서재, 아기방 등 전시 옵션을 구성했습니다. B타입의 인테리어는 해당 평면에 맞게 재구성했습니다.</p><p>55A-H는 동호배치도에서 55A1과 구분되지 않아 평면도에서 별도로 안내합니다. 302동과 303동의 104호는 가정어린이집 배정 공간입니다.</p>

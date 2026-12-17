@@ -1,3 +1,4 @@
+import {addFireEngine} from './engine.js';
 import {addDistrict} from './district.js';
 import {reserved} from './district-plan.js';
 import {plan,addTowers} from './towers.js';
@@ -300,18 +301,23 @@ export function buildBlocks(scene, renderer, omit=null) {
   canopy.receiveShadow = true;
   scene.add(stems,canopy);
 
-  const carPaints = [paint(0xd5d5cc),paint(0x393e44),paint(0x8c7770),paint(0xa1aead)];
-  for(const [i,x,z,angle] of [[0,695,627,1.62],[1,700,747,1.61],[2,705,499,1.65],[3,223,166,.58],[4,279,183,.65],[5,490,342,.4],[6,601,366,.24],[7,27,676,1.54],[8,8,397,1.55],[9,683,920,1.56]]){
-    const car = new THREE.Group();
-    car.position.set(wx(x),grade(wx(x),wz(z))+.08,wz(z));
-    car.rotation.y = -angle;
-    scene.add(car);
-    box(car,carPaints[i%4],0,.49,0,4,.67,1.7);
-    box(car,carPaints[i%4],-.19,.94,0,1.95,.47,1.53);
-    for(const side of [-1,1]){
-      box(car,charcoal,-.2,.95,side*.783,1.62,.26,.037);
-      box(car,charcoal,1.18,.29,side*.8,.57,.47,.21);
-      box(car,charcoal,-1.18,.29,side*.8,.57,.47,.21);
+  // The engine is always parked on the clear pad at 303. A window scene
+  // uses a still street backdrop. The outdoor renderer adds moving traffic.
+  addFireEngine(scene);
+  if(omit){
+    const carPaints = [paint(0xd5d5cc),paint(0x393e44),paint(0x8c7770),paint(0xa1aead)];
+    for(const [i,x,z,angle] of [[0,695,627,1.62],[1,700,747,1.61],[2,705,499,1.65],[3,223,166,.58],[4,279,183,.65],[5,490,342,.4],[6,601,366,.24],[7,27,676,1.54],[8,8,397,1.55],[9,683,920,1.56]]){
+      const car = new THREE.Group();
+      car.position.set(wx(x),grade(wx(x),wz(z))+.08,wz(z));
+      car.rotation.y = -angle;
+      scene.add(car);
+      box(car,carPaints[i%4],0,.49,0,4,.67,1.7);
+      box(car,carPaints[i%4],-.19,.94,0,1.95,.47,1.53);
+      for(const side of [-1,1]){
+        box(car,charcoal,-.2,.95,side*.783,1.62,.26,.037);
+        box(car,charcoal,1.18,.29,side*.8,.57,.47,.21);
+        box(car,charcoal,-1.18,.29,side*.8,.57,.47,.21);
+      }
     }
   }
 

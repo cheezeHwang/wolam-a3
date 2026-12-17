@@ -17,7 +17,7 @@ let [dong,floor,line]=unitType(saved.dong,saved.floor,saved.line)
   ?[saved.dong,saved.floor,saved.line].map(Number):[306,10,1];
 let view='home',mode='aerial',type,room='거실',lastPage='home',model=null,version=0;
 let representative=false;
-let engine=true,isTop=false,auto=false,night=false,overview=false,fan=false,furniture=true;
+let motion=!matchMedia("(prefers-reduced-motion: reduce)").matches,auto=false,night=false,overview=false,fan=false,furniture=true;
 let interiorFactory, options;
 const tour = setupTourControls({
   onOptions(next) {
@@ -108,23 +108,12 @@ function field(id,label,values,selected,format,update,formatOption=format){
   $('fields').append(div);
 }
 let lowerRoad=false;
-const placeNotes={
-  '#district':'LH 공사계획평면도 C-E-001 기준 · 주변 건물의 위치와 외관은 예시입니다.',
-  '#market':'상업 1·2 · 근린생활 3 · 하천 1과 근린공원 2  |  점포 외관과 수위는 추정입니다.',
-  '#gate':'동측 주출입구 · 문주 지반 55.95 m · 경사로 입구 55.80 m',
-  '#north-stair':'북측 부출입구 · 경비실 바닥 63.55 m · 외부계단 2로 상부와 연결',
-  '#podium':'306동 · 주민공동시설 3 상부 소방도로 69 m · 어린이집 쪽 보행로 64 m',
-  '#decks':'어린이집 · 하부 주민공동시설 · 유아놀이터와 중앙광장',
-  '#cafe':'307동과 308동 사이 · 주민카페 연결부 아래 외부계단 3',
-  '#fire':'303동 앞 소방차 전용구역 · 소방차는 크기 비교용 예시입니다.',
-  '#south':'동측 교차로에서 B2 남쪽까지 도로 높이 55.76 m를 가정했습니다.',
-  '#b2':'월암 디에트르 레이크파크 · B2 7개 동 703세대 · 배치도 기준 추정',
-  '#garden':'북쪽 기준 A3 배치 · 눈 모양 버튼으로 동 번호를 숨길 수 있습니다.'
-};
-const sceneViews=Array.from($('siteView').options,o=>o.value);
+const sceneViews=['#a3','#garden','#drone'];
 const initialPlace=()=>sceneViews.includes(location.hash)?location.hash:'#a3';
+const flying=()=>mode==='site'&&initialPlace()==='#drone';
+let mapPins=true,flightPins=false;
 function siteNotice(){
-  if(mode==='site'&&placeNotes[initialPlace()])return placeNotes[initialPlace()];
+  if(initialPlace()==='#garden')return '북쪽 기준 월암 A3 배치 · 눈 모양 버튼으로 동 번호를 숨길 수 있습니다.';
   return dong+'동 지반고 '+groundEL(dong)+'m · '+floor+'층 바닥 약 '+floorEL(dong,floor).toFixed(1)+'m · '+(lowerRoad?'서측 도로 66m 가정':'지형 추정');
 }
 setupSection({selected:()=>view==='inside'&&!selectedHome()?(type.endsWith('2')?301:306):dong,apply(lower){
@@ -161,35 +150,15 @@ buildings.forEach(b=>{
   pin.innerHTML='<button aria-label="'+b+'동 선택">'+icon('map-pin',16)+b+'동</button>';
   pin.firstElementChild.onclick=()=>selectDong(b);$('pins').append(pin)
 });
-function project(points,landmarks=[]){
-  const placeOnly=landmarks.length>0;
-  for(const el of all('#pins .pin'))el.hidden=placeOnly;
-  const old=all('#pins .place');
-  if(old.length!==landmarks.length){
-    old.forEach(n=>n.remove());
-    for(const {label,key,kind} of landmarks){
-      const el=document.createElement(key?'button':'span');
-      el.className='place '+(kind||'');el.textContent=label;
-      if(key)el.onclick=()=>choosePlace(key);
-      $('pins').append(el);
-    }
-  }
-  if(placeOnly){
-    const used=[];
-    all('#pins .place').forEach((el,i)=>{
-      const {x,y}=landmarks[i],w=innerWidth<791?67:91;
-      el.hidden=used.some(([a,b])=>Math.abs(x-a)<w&&Math.abs(y-b)<38);
-      if(!el.hidden)used.push([x,y]);
-      el.style.left=x+'px';el.style.top=y+'px';
-    });
-    return;
-  }
+function project(points){
   const narrow=innerWidth<791,placed=[];
   const pinW=narrow?(innerWidth<371?43:innerWidth<481?48:58):innerWidth<901?62:innerWidth<1131?74:85;
   const pinH=narrow?30:40;
   points.sort((a,b)=>b.y-a.y);
   for(const p of points){
     const el=$('d'+p.dong);
+    el.hidden=!!p.hidden;
+    if(el.hidden)continue;
     const x=p.x,y=p.y;
     let stem=narrow?14:25;
     if(narrow&&mode==='aerial'&&[302,303,304].includes(p.dong))stem+=12;
@@ -215,43 +184,70 @@ async function loadScene(name,init){
     }
   }finally{if(id===version)$('loading').hidden=true}
 }
-function orbitState(top,rotate){
-  isTop=top;auto=rotate;toggle($('topView'),top);toggle($('auto'),auto);
+function setAuto(enabled){
+  auto=enabled;
+  toggle($('auto'),auto);
+  if(mode==='site'&&view==='home')model?.setRotate?.(auto);
 }
-function setPlaceUI(enabled){
-  const key=initialPlace(),scenic=enabled&&!!placeNotes[key];
-  $('siteView').hidden=!enabled;$('siteView').value=key;
-  $('home').classList.toggle('scenic',scenic);$('findHome').hidden=!scenic;
+function pinState(){
+  const show=flying()?flightPins:mapPins;
+  $('pins').hidden=!show;
+  setTool('showPins',show?'eye':'eye-off',show,show?'동 번호 숨기기':'동 번호 표시');
+}
+function motionState(){
+  setTool('motion',motion?'pause':'play',!motion,motion?'보행자와 차량 일시 정지':'보행자와 차량 재생');
+}
+function setPlaceUI(){
+  const enabled=mode==='site',drone=flying(),top=enabled&&initialPlace()==='#garden';
+  $('home').classList.toggle('scenic',top||drone);
+  $('home').classList.toggle('flying',drone);
+  $('findHome').hidden=!top;
+  $('flightHud').hidden=!drone;
+  $('notice').hidden=drone;
+  $('auto').hidden=drone;
+  $('flightGuide').hidden=!drone;
   $('notice').textContent=enabled?siteNotice():'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
+  toggle($('topView'),top);
+  all('[data-mode]').forEach(el=>toggle(el,el.dataset.mode===(drone?'drone':mode)));
+  pinState();motionState();
 }
 function choosePlace(key){
-  if(location.hash===key)siteLink();
-  else location.hash=key;
+  if(location.hash!==key)history.replaceState(null,'',key);
+  siteLink();
 }
-$('siteView').onchange=e=>choosePlace(e.target.value);
 clicked('findHome',()=>choosePlace('#a3'));
 function switchMode(next,pose){
   stop();mode=next;
   const site=next==='site';
   $('aerial').hidden=site;$('site').hidden=!site;$('orbit-tools').hidden=!site;
-  setPlaceUI(site);
-  all('[data-mode]').forEach(el=>toggle(el,el.dataset.mode===mode));
+  setPlaceUI();setAuto(!!pose?.rotate);
   if(!site){aerial.reset();return}
-  if(!pose)orbitState(location.hash==='#garden',false);
-  loadScene('site',mod=>{model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project,pose,engine})});
+  loadScene('site',mod=>{
+    model=mod.createSite($('site'),{dong,onSelect:selectDong,onProject:project,pose,view:initialPlace(),motion});
+  });
 }
-all('[data-mode]').forEach(el=>el.onclick=()=>{if(mode!==el.dataset.mode)switchMode(el.dataset.mode)});
-clicked('engine',()=>{
-  engine=!engine;
-  toggle($('engine'),engine);
-  model?.setEngine(engine);
-  if(engine)toast('303동 앞에 예시 소방차를 표시했습니다.');
+all('[data-mode]').forEach(el=>el.onclick=()=>{
+  const next=el.dataset.mode;
+  if(next==='aerial'){
+    if(mode==='aerial')return;
+    history.replaceState(null,'',location.pathname+location.search);
+    switchMode('aerial');
+  }else if(!el.classList.contains('active')||initialPlace()==='#garden'){
+    choosePlace(next==='drone'?'#drone':'#a3');
+  }
 });
-clicked('topView',()=>{orbitState(!isTop,false);model?.setRotate(false);model?.setTop(isTop)});
-clicked('auto',()=>{if(isTop)model?.setTop(false);orbitState(false,!auto);model?.setRotate(auto)});
+clicked('motion',()=>{
+  motion=!motion;motionState();model?.setMotion?.(motion);
+  toast(motion?'보행자와 차량이 움직입니다.':'보행자와 차량의 움직임을 멈췄습니다.');
+});
+clicked('topView',()=>choosePlace(initialPlace()==='#garden'?'#a3':'#garden'));
+clicked('auto',()=>{
+  if(initialPlace()==='#garden')choosePlace('#a3');
+  setAuto(!auto);
+});
 clicked('showPins',()=>{
-  $('pins').hidden=!$('pins').hidden;
-  setTool('showPins',$('pins').hidden?'eye-off':'eye',!$('pins').hidden,$('pins').hidden?'동 번호 표시':'동 번호 숨기기');
+  if(flying())flightPins=!flightPins;else mapPins=!mapPins;
+  pinState();
 });
 function navigate(page,start='거실'){
   if(!['home','plan','inside'].includes(page))page='home';
@@ -265,7 +261,7 @@ function navigate(page,start='거실'){
   if(page==='inside'){enter(start)}
 }
 all('[data-nav]').forEach(el=>el.onclick=()=>{if(el.dataset.nav!==view)navigate(el.dataset.nav)});
-document.querySelector('.brand').onclick=e=>{e.preventDefault();mode='aerial';navigate('home')};
+document.querySelector('.brand').onclick=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);mode='aerial';navigate('home')};
 clicked('typeInfo',()=>navigate('plan'));
 $('finder').onsubmit=e=>{e.preventDefault();navigate(daycare()?'plan':'inside')};
 let scale=1,px=0,py=0;
@@ -415,12 +411,13 @@ all('[data-reset]').forEach(el=>el.onclick=()=>{
   if(view==='plan')resetPlan();
   else if(view==='home'&&mode==='aerial')aerial.reset();
   else{
-    if(view==='home'){orbitState(location.hash==='#garden',false);model?.setRotate(false)}
+    if(view==='home')setAuto(false)
     if(view==='inside'){overviewUI(false);model?.setOverview(false)}
     model?.reset();
   }
 });
-clicked('guide',()=>$('help').showModal());
+clicked('guide',()=>{$('help').showModal();$('help').scrollTop=0});
+clicked('flightGuide',()=>{$('help').showModal();$('flightHelp').scrollIntoView({block:'center'})});
 clicked('close',()=>$('help').close());
 clicked('help',e=>{if(e.target===$('help'))$('help').close()});
 function fullUI(){
@@ -436,13 +433,14 @@ async function toggleFullscreen(){
 document.addEventListener('fullscreenchange',fullUI);
 clicked('full',toggleFullscreen);
 
-// Allow links between different viewpoints in the same tab.
+// Old shared links now land on the A3 overview.
 function siteLink(){
+  if(['#district','#market','#b2','#podium','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))
+    history.replaceState(null,'','#a3');
   if(!sceneViews.includes(location.hash))return;
   if(view==='home'&&mode==='site'&&model?.setView){
-    setPlaceUI(true);
-    orbitState(location.hash==='#garden',false);
-    model.setView(location.hash);
+    setPlaceUI();setAuto(false);
+    model.setView(initialPlace());
     return;
   }
   if(view==='home')switchMode('site');
