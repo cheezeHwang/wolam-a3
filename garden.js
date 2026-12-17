@@ -134,8 +134,8 @@ export function addGarden({scene,local,paint,white,steel,roof,timber,trim,plan,t
       return (b>v)!==(d>v)&&u<(c-a)*(v-b)/(d-b)+a?!inside:inside;
     },false))return false;
     const [x,z]=mapPoint(u,v),s=x+z,t=z-x;
-    if((s>821&&s<960&&t>64&&t<200)||(s>888&&s<963&&t>209&&t<283)||
-      (s>970&&s<1068&&t>106&&t<205)||(s>873&&s<943&&t>275&&t<395))return false;
+    if((s>793&&s<961&&t>70&&t<229)||(s>888&&s<963&&t>209&&t<283)||
+      (s>970&&s<1068&&t>106&&t<205)||(s>870&&s<958&&t>275&&t<393))return false;
     if((u>317&&u<410&&v<212)||(u>550&&v>625)||(u>615&&v>440))return false;
     for(const [a,b,l,deg] of footprints){
       const c=Math.cos(deg*radians),sn=Math.sin(deg*radians);

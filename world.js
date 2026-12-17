@@ -1,29 +1,15 @@
+import {addDistrict} from './district.js';
+import {reserved} from './district-plan.js';
+import {plan,addTowers} from './towers.js';
+import {addGates} from './gates.js';
 import {addGarden} from './garden.js';
 import {mapPoint,playgrounds,courts} from './circulation.js';
 import {addCommunity} from './community.js';
-import {datum,axis,wx,wz,storey,firstRise,groundEL,floorEL,westRoad,northRoad,eastRoad,eastX,roadX,crossStreets,gates,gateLevel,rampLevel,deckX} from './levels.js';
+import {datum,axis,wx,wz,groundEL,floorEL,eastRoad,eastX,roadX,gates,deckX} from './levels.js';
 import {addLandscape,grade} from './landscape.js';
 import {buildNeighbour} from './neighbour.js';
 import * as THREE from 'three';
 
-// Registered to the LH site layout. Last column lists lines left-to-right in plan view.
-const plan = {
-  301: [[577,864,80,0,16,[2,1]],[498,848,86,50,18,[4,3]]],
-  302: [[587,710,80,0,16,[2,1]],[505,695,86,45,19,[4,3]]],
-  303: [[587,552,80,0,16,[2,1]],[505,541,86,45,20,[4,3]]],
-  304: [[418,424,126,45,26,[4,3,2]],[481,430,40,-45,18,[1]]],
-  305: [[149,247,80,0,29,[4,3]],[222,280,80,45,23,[2,1]]],
-  306: [[243,427,126,45,29,[4,3,2]],[302,430,40,-45,29,[1]]],
-  307: [[241,581,80,45,27,[2,1]]],
-  308: [[345,677,126,45,23,[4,3,2]],[409,684,40,-45,19,[1]]],
-};
-// Structural overview sheets list 2,800 mm from slab to slab in all eight towers.
-
-for(const [id,shortFloors] of [[304,18],[308,19]]){
-  const [x,z,,a,n]=plan[id][0],d=Math.SQRT1_2;
-  plan[id].splice(0,1,[x-23*d,z-23*d,80,a,n,[4,3]],[x+40*d,z+40*d,46,a,shortFloors,[2]]);
-}
-// Each wing is specified in site-plan coordinates, along with its bearing and floor count.
 export function buildBlocks(scene, renderer, omit=null) {
   const paint = (color) => new THREE.MeshStandardMaterial({color, roughness:.93});
   const white = paint(0xdfd9cb);
@@ -80,24 +66,6 @@ export function buildBlocks(scene, renderer, omit=null) {
       }
     }
   }
-  for(const [line,width] of [[northRoad,18],[eastRoad,18],[westRoad,21],...crossStreets.map((line,i)=>[line,i===0?9:13])]){
-    for(const sign of [-1,1])ribbon(line,1.5,.014,walk,sign*(width/2+.75));
-    ribbon(line,width,.024,asphalt);
-    ribbon(line,.15,.053,asphaltMark);
-    for(const offset of [-width*.27,width*.27]) {
-      for(let i=1;i<line.length;i++){
-        const a = new THREE.Vector2(...line[i-1]);
-        const b = new THREE.Vector2(...line[i]);
-        const d = b.clone().sub(a).normalize();
-        const n = new THREE.Vector2(-d.y,d.x).multiplyScalar(offset/axis);
-        const len = a.distanceTo(b);
-        for(let k=9;k<len-13;k+=23){
-          const p = a.clone().addScaledVector(d,k).add(n);
-          ribbon([p.toArray(),p.clone().addScaledVector(d,10).toArray()],.14,.058,pavingMark);
-        }
-      }
-    }
-  }
   // Two independent entrances. The roads finish outside the portals.
   for(const path of Object.values(gates)){
     const width=path===gates.east?12.4:8.2;
@@ -105,26 +73,6 @@ export function buildBlocks(scene, renderer, omit=null) {
     ribbon(path,.13,.16,asphaltMark);
     for(const side of [-1,1])ribbon(path,1.25,.14,walk,(width/2+.62)*side);
   }
-  // Egress markers and peripheral crosswalks at the two east junctions.
-  for(const [x,z] of [[702,558],[699,637],[687,918],[688,997]]){
-    for(let i=-7;i<=7;i++)ribbon([[x+i*3.5,z-6],[x+i*3.5,z+6]],.51,.115,pavingMark);
-  }
-
-  function gateway(x,z,y,angle){
-    const gate=new THREE.Group();
-    gate.position.set(wx(x),y-datum,wz(z));gate.rotation.y=angle;scene.add(gate);
-    for(const side of [-1,1]){
-      box(gate,stone,side*4.57,2.06,0,.68,4.12,2.6);
-      box(gate,charcoal,side*4.57,1.32,1.32,.55,2.64,.10);
-      box(gate,pavingMark,side*4.57,1,1.40,.47,.13,.04);
-    }
-    box(gate,charcoal,0,3.97,0,10.3,.52,3.35);
-    box(gate,white,0,4.31,0,10.4,.16,3.46);
-    box(gate,stone,0,.135,1.4,.49,.27,3.39);
-  }
-  gateway(305,290,64,2.54);
-  // Gate #1 beside the street. Structural sheets 437–439 give a 12.49 m
-  // opening, a 5.5 m booth and beams at +62.40 and +63.55.
   function local(x,z,el,a){
     const frame=new THREE.Group();
     frame.position.set(wx(x),el-datum,wz(z));frame.rotation.y=a;
@@ -132,42 +80,7 @@ export function buildBlocks(scene, renderer, omit=null) {
     return (material,...args)=>box(frame,material,...args);
   }
   const glazing=paint(0x456369),trim=paint(0x77654f);
-  const gate=local(629,957,gateLevel,Math.PI/2);
-  for(const side of [-1,1]){
-    gate(stone,side*7.92,3.25,0,1.08,6.5,1.91);
-    gate(parapet,side*7.92,3.25,1,.77,6.5,.13);
-    gate(trim,side*7.92,3.25,1.1,.24,6.5,.08);
-    gate(stone,side*6.9,.33,0,1.77,.3,5.4);
-    gate(white,side*3.14,1.05,-1.55,5.46,.09,.13);
-    gate(charcoal,side*5.91,.64,-1.55,.35,1.02,.43);
-  }
-  gate(warm,-7.54,1.6,-1.4,2.5,3.1,5.5);
-  gate(glazing,-7.54,1.98,-1.4,2.54,1.47,5.54);
-  gate(white,-7.54,3.15,-1.4,2.95,.31,5.86);
-  gate(charcoal,0,6.36,0,18.75,.32,2.21);
-  gate(parapet,0,7.02,0,18.75,1.15,2.31);
-  gate(trim,0,6.61,1.18,18.75,.14,.08);
-  gate(white,0,7.62,0,18.92,.13,2.4);
-  gate(stone,0,.26,0,.71,.28,5.45);
-  // The driveway stays outside. Only the recessed mouth beneath the deck is shown.
-  const mouth=local(594,957,rampLevel,Math.PI/2);
-  mouth(charcoal,0,2.31,-1.77,12.7,4.62,.25);
-  for(const side of [-1,1]){
-    mouth(parapet,side*8.42,4.06,1.93,3.92,7.86,.18);
-    for(let i=0;i<5;i++)mouth(stone,side*(6.81+i*.77),4.06,2.05,.13,7.73,.18);
-
-  }
-  for(const side of [-1,1]){
-    mouth(warm,side*8.49,4.05,-.76,4.52,8.1,5.3);
-    mouth(parapet,side*6.44,2.33,1.91,.52,4.66,.29);
-  }
-  mouth(stone,0,6.35,-.76,12.5,3.55,5.3);
-  mouth(parapet,0,6.72,1.94,12.75,2.6,.24);
-  for(let i=-8;i<=8;i++)mouth(stone,i*.77,6.73,2.06,.13,2.52,.16);
-  mouth(white,0,4.65,2.11,13.65,.32,1.46);
-  mouth(grass,0,8.14,-.76,21.52,.15,5.34);
-  mouth(parapet,0,8.33,1.9,21.62,.41,.36);
-  mouth(asphalt,0,.07,-.67,12.5,.16,3.98);
+  addGates({local,ribbon,paint,white,warm,charcoal,stone,parapet,roof,walk,grass,pavingMark,beds,glazing,trim,asphalt});
 
   // Simplified frontages. Local +Z points out of the deck toward the lower plaza.
   function frontage(x,z,angle,length,bottom,top,n,planted=false){
@@ -255,63 +168,7 @@ export function buildBlocks(scene, renderer, omit=null) {
   const front = facade(5,false,false);
   const back = facade(5,false,true);
   const end = facade(2,false,true);
-  const pick = [];
-  const anchors = {};
-  const selectable = {};
-  const buildingHeight = storey;
-  for(const [key,segments] of Object.entries(plan)) {
-    const id = Number(key);
-    selectable[id] = [];
-    for(const segment of segments) {
-      if(segment===omit)continue;
-      const [x,z,l,rot,n]=segment;
-      const group = new THREE.Group();
-      group.position.set(wx(x),groundEL(id)-datum,wz(z));
-      group.rotation.y = -THREE.MathUtils.degToRad(rot);
-      scene.add(group);
-      const w = axis*l;
-      const d = 8.14;
-      const base = firstRise;
-      const h = buildingHeight*n;
-      function elevation(map){
-        const tex = map.clone();
-        tex.repeat.y = n;
-        tex.needsUpdate = true;
-        const surface = new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.78});
-        selectable[id].push(surface);
-        return surface;
-      }
-      const face = elevation(front);
-      const rear = elevation(back);
-      const ends = elevation(end);
-      const body = box(group,[ends,ends,roof,stone,face,rear],0,base+h/2,0,w,h,d);
-      body.userData.dong = id;
-      pick.push(body);
-      box(group,charcoal,0,base/2,0,w+.3,base,d+.35);
-      for(const side of [-1,1]){
-        for(const xAt of [-.46,-.18,.2,.46]){
-          box(group,white,w*xAt,base+h/2, side*(d/2+.075),.30,h,.20);
-        }
-      }
-      box(group,warm, 0,base+h+.38,0,w+.35,.76,d+.3);
-      box(group,roof,0,base+h+.8,0,w-.58,.13,d-.7);
-      for(const side of [-1,1]) {
-        box(group,parapet,0,base+h+1.05,side*(d/2-.15),w,.48,.28);
-        box(group,parapet,side*(w/2-.12),base+h+1.05,0,.28,.48,d);
-      }
-      box(group,white,-w*.18,base+h+1.85,-d*.15,w*.24,2.15,d*.43);
-      box(group,roof,-w*.18,base+h+2.96,-d*.15,w*.24+.2,.24,d*.43+.25);
-      box(group,white,w*.28,base+h+1.38,d*.18,1.25,1.1,1.0);
-      // A narrow apron keeps the painted staging bay at 308 completely visible.
-      const apron=id===308?1.55:2.1;
-      box(group,walk,0,.07,d/2+apron/2,w+.5,.14,apron,false);
-      box(group,charcoal,.8,1.2,d/2+.65,2.55,2.4,.7);
-      box(group,parapet,.8,2.55,d/2+1.24,3.4,.3,2.6);
-      if(!anchors[id] || anchors[id].y < group.position.y+base+h+1){
-        anchors[id] = new THREE.Vector3(wx(x),group.position.y+base+h+1,wz(z));
-      }
-    }
-  }
+  const {pick,anchors,selectable}=addTowers({scene,renderer,plan,omit,box,paint,white,warm,charcoal,stone,parapet,roof,walk,front,back,end});
 
   for(const [u,v,degrees,num] of [...playgrounds,...courts]){
     const [x,z]=mapPoint(u,v),angle=-degrees*Math.PI/180;
@@ -358,10 +215,13 @@ export function buildBlocks(scene, renderer, omit=null) {
 
   const treePositions=[];
   addGarden({scene,local,paint,white,steel:charcoal,roof,timber:warm,trim,plan,trees:treePositions});
+  addDistrict({scene,box,paint,grade,trees:treePositions,white,warm,stone,parapet,roof,glazing,trim});
   function plant(x,z,s){
+    if(reserved(wx(x),wz(z),1.4))return;
+    if(x>721&&x<1420&&z>352&&z<1650)return;
     if(z>110&&z<990&&Math.abs(x-roadX(z))<42)return;
     if(z>930 && z<1970 && Math.abs(x-eastX(z))<42)return;
-    if(wz(z)>100&&wz(z)<356&&Math.abs(wx(x))<85)return;
+    if(wz(z)>83&&wz(z)<377&&Math.abs(wx(x))<90)return;
     if(x>578 && x<710 && Math.abs(z-957)<38)return;
     if(x>620&&x<666&&z>621&&z<918)return;
     if(x+z>763&&x+z<1085&&z-x>38&&z-x<321)return;
@@ -375,12 +235,12 @@ export function buildBlocks(scene, renderer, omit=null) {
       const west = 111 + Math.max(0,z-585)*1.15;
       if(x>west || z<645) continue;
     }
-    if([northRoad,eastRoad,westRoad,...crossStreets,...Object.values(gates)].some(line => line.some(([px,pz],index) => {
+    if(Object.values(gates).some(line => line.some(([px,pz],index) => {
       if(!index) return false;
       const [ax,az] = line[index-1];
       const dx = px-ax, dz = pz-az;
       const fraction = THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
-      return Math.hypot(x-ax-fraction*dx,z-az-fraction*dz)<(line===westRoad ? 42 : 37);
+      return Math.hypot(x-ax-fraction*dx,z-az-fraction*dz)<37;
     }))) continue;
     const woodland = Math.sin(x*.008+Math.cos(z*.012)) + .7*Math.sin(z*.011);
     if(woodland<-.45 && random()<.69) continue;
@@ -401,11 +261,15 @@ export function buildBlocks(scene, renderer, omit=null) {
     for(let x=roadX(z)+49+random()*8;x<limit-4;x+=12+random()*9)
       plant(x,z+random()*7,2.6+1.8*wooded+random()*(1.9+2*wooded));
   }
-  for(let z=1004;z<1770;z+=31){
-    for(let side of [-1,1])treesAlongRoad(eastX(z)+side*46,z);
+  for(let i=9;i<eastRoad.length;i++){
+    const [x,z]=eastRoad[i-1],[a,b]=eastRoad[i],len=Math.hypot(a-x,b-z);
+    for(let j=15;j<len;j+=31)for(const side of [-1,1]){
+      if((i===9&&j<47)||i===12||i===13||i===16)continue;
+      treesAlongRoad(x+((a-x)*j-(b-z)*side*45)/len,z+((b-z)*j+(a-x)*side*45)/len);
+    }
   }
   function treesAlongRoad(x,z){
-    treePositions.push([wx(x),wz(z),3.4+random(),random()]);
+    if(!reserved(wx(x),wz(z),1.5))treePositions.push([wx(x),wz(z),3.4+random(),random()]);
   }
   const crown = new THREE.IcosahedronGeometry(1,1);
   const trunk = new THREE.CylinderGeometry(.095,.18,1,5);
@@ -455,7 +319,7 @@ export function buildBlocks(scene, renderer, omit=null) {
   scene.updateMatrixWorld(true);
   const boxBatches = new Map();
   scene.traverse(object => {
-    if(object.userData.facility || !object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
+    if(object.userData.facility || object.userData.dong || !object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
     const key = object.material.uuid+'-'+object.castShadow;
     if(!boxBatches.has(key)) boxBatches.set(key,[]);
     boxBatches.get(key).push(object);
@@ -506,7 +370,7 @@ export function windowScene(parent, renderer, dong, floor, ho) {
     if(!o.userData.dong&&!o.userData.neighbour&&!o.userData.facility)return;
     const center=o.getWorldPosition(new THREE.Vector3());
     const side=new THREE.Vector3(1,0,0).transformDirection(o.matrixWorld);
-    bodies.push({x:center.x,z:center.z,top:center.y+o.scale.y/2,
+    bodies.push({x:center.x,z:center.z,top:center.y+o.scale.y/2,bottom:center.y-o.scale.y/2,
       a:o.scale.x/2,b:o.scale.z/2,c:side.x,s:-side.z,neighbour:o.userData.neighbour});
   });
   return {bodies,bearing:180+bearing,angle,spotX,spotZ,height,groundEL:groundEL(dong),future};

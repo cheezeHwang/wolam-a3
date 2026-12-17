@@ -423,3 +423,28 @@ body.immersive{--head:0px}
   #orbit-tools button{padding:0 5px}
   #sectionDialog .road-routes button{font-size:11px;padding:0 2px}
 }
+
+#siteView{border:0;border-left:1px solid #dbe4e1;background:#fff;color:#135449;border-radius:0 10px 10px 0;margin:0 6px;padding:0 6px 0 12px;height:31px;font-size:14px;font-weight:700;max-width:150px}
+#home.scenic #site,#home.scenic #pins{bottom:0}
+#home.scenic #finder{display:none}
+#findHome{position:absolute;left:var(--pad);bottom:var(--pad);color:var(--teal);font-size:14px;font-weight:720;gap:8px;padding:13px 17px}
+#home.scenic #notice{color:#fff;font-size:13px;bottom:26px;padding:0 200px;text-wrap:balance;line-height:1.5}
+#home.scenic:after{background:linear-gradient(0deg,rgba(21,36,21,.6),transparent 17%)}
+#pins .place{position:absolute;pointer-events:auto;transform:translate(-50%,-100%) translateY(-14px);background:#fff;border-radius:11px;box-shadow:0 2px 12px #102e3033;padding:8px 13px;font-size:14px;font-weight:700;color:#17463a;white-space:nowrap}
+#pins .place:after{content:"";position:absolute;height:15px;width:2px;background:inherit;left:50%;top:100%}
+#pins .place:hover,#pins .place.primary{background:var(--teal);color:white}
+#pins .place.water{color:#125462;background:#dbf4f7}
+#pins .place.b2num{padding:4px 8px;font-size:12px}
+@media(max-width:990px){#orbit-tools button{padding:0 9px;font-size:13px}#siteView{font-size:13px;padding:0 4px;max-width:112px}}
+@media(max-width:790px){
+ #home:has(#siteView:not([hidden])) [data-mode=site]{display:none}
+ #siteView{background:var(--teal);border:none;color:white;border-radius:9px;margin:0;height:34px;padding:0 6px;max-width:135px}
+ #siteView option{color:#202b26;background:white}
+ #findHome{bottom:55px;font-size:13px;padding:10px 14px}
+ #home.scenic #notice{padding:0 12px;bottom:12px;font-size:11px}
+ #pins .place{font-size:12px;padding:6px 9px}
+}
+@media(max-width:480px){#siteView{max-width:102px;height:30px;font-size:12px}#orbit-tools button{font-size:12px;padding:0 7px}}
+@media(max-width:390px){#siteView{max-width:93px}#modes button{padding:0 7px}#orbit-tools button{padding:0 5px}}
+@media(max-width:359px){#siteView{max-width:78px}#modes button svg{display:none}}
+@media(max-height:495px) and (orientation:landscape){#findHome{bottom:10px}}

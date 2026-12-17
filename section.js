@@ -6,9 +6,9 @@ const eastRows={301:864,302:710,303:552,308:677};
 const westEnd={305:130,306:190,307:203};
 const routes={
   south:{axis:[957,(957+southRoadEnd)/2,southRoadEnd],at:eastHeight,labels:['주출입구','디에트르 동측','남측 연장부'],
-    summary:'주출입구에서 디에트르 남쪽까지 약 250m를 평탄하게 연결했습니다.',
-    basis:'주출입구 앞 교차로 계획고 55.76m를 남쪽까지 적용한 모델입니다. 연장 구간의 실제 도로 높이는 달라질 수 있습니다.'},
-  entrance:{axis:[0,57,91],at:t=>entranceEL(686-t),labels:['동측 교차로','문주','경사로 입구'],
+    summary:'주출입구에서 디에트르 남쪽까지 도로를 따라 약 320m를 평탄하게 연결했습니다.',
+    basis:'실선은 3D 모델에 적용한 표고 55.76m입니다. 점선은 LH 공사계획평면도의 주요 계획고를 이어 그렸습니다. 디에트르 주출입구 부근에서 모델이 계획고 54.40m보다 1.36m 높습니다.'},
+  entrance:{axis:[0,57,105],at:t=>entranceEL(686-t),labels:['동측 교차로','문주','경사로 입구'],
     summary:'도로에서 문주까지 높이 차이는 약 19cm입니다.',
     basis:'구조도 437~439쪽의 문주 지반은 55.95m입니다. 345쪽 경사로는 55.80m에서 약 4.4m 평탄하게 이어지다가 지하 2층 바닥 59.00m까지 올라갑니다. 상부 보행면은 64m입니다.'},
   north:{axis:[6,346,720],at:northHeight,labels:['덕영대로','부출입구 인근','북동 교차로'],
@@ -34,8 +34,8 @@ function profile(dong,lower){
     note:dong===308?'308동은 단지 안쪽에 있습니다. 동측 도로에서 302동 부근을 지나 308동까지의 지형을 표시합니다.':'동측 도로에서 '+dong+'동 쪽으로 자른 단면입니다. 도로 높이는 인근 교차로 계획고 사이를 보간했습니다.'};
 }
 const pairs={
-  pair306:[306,304,243,427,418,424,'주민공동시설','306동 하부에는 종합보육센터 1이 있고 중앙에는 어린이집이 있습니다. 구조도 397·399쪽의 두 지반 사이에 주민공동시설을 배치했습니다.'],
-  pair307:[307,308,241,581,345,677,'주민카페 부근','307동 하부 보육센터 주변에 68.5m 지반이 있습니다(408쪽). 주민카페 옆 외부계단 3의 높이는 3.5m입니다(459쪽). 하단을 64m, 상단을 67.5m로 가정했습니다.']
+  pair306:[306,304,243,427,418,424,'주민공동시설','306동 앞 소방도로는 하부 주민공동시설 3의 지붕 위에 있습니다. 어린이집과 304동 쪽 통로는 아래쪽 64m 지반에 있습니다. 구조도 323·324·397~399쪽을 참고했습니다.'],
+  pair307:[307,308,241,581,345,677,'주민카페 부근','307동 하부 보육센터 주변에 68.5m 지반이 있습니다(408쪽). 주민카페 연결부 아래 외부계단 3의 높이는 3.5m입니다(459쪽). 하단을 64m, 상단을 67.5m로 가정했습니다.']
 };
 const label=(x,y,s,size=14)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="middle" fill="#21493f" font-weight="650">'+s+'</text>';
 export function setupSection({selected,apply}){
@@ -69,6 +69,19 @@ export function setupSection({selected,apply}){
         marks+=label(cx,y(h)-14,h.toFixed(2)+' m')+label(cx,158,route.labels[i],13);
         marks+='<circle cx="'+Math.max(5,Math.min(355,x))+'" cy="'+y(h)+'" r="4" fill="#115f51" stroke="#fff"/>';
       });
+      if(key==='south'){
+        // Approximate stations of the FH callouts along the curved C-E-001
+        // centreline. Stop at the last callout instead of extrapolating.
+        const control=[[0,55.76],[135,54.40],[217,54.26],[286,55.36]];
+        const sx=d=>360*d/322.32;
+        const guide=control.map(([d,h],i)=>(i?'L':'M')+sx(d)+' '+y(h)).join('');
+        marks+='<path d="'+guide+'" stroke="#9c511f" stroke-width="2" stroke-dasharray="5 3" fill="none"/>';
+        for(const [d,h] of control.slice(1)){
+          marks+='<circle cx="'+sx(d)+'" cy="'+y(h)+'" r="3.5" fill="#9c511f"/>';
+          marks+=label(sx(d),y(h)+22,h.toFixed(2)+' m',12);
+        }
+        marks+='<path d="M71 109h28" stroke="#9c511f" stroke-width="2" stroke-dasharray="5 3"/>'+label(186,114,'LH 계획고 보간값',13);
+      }
       summary=route.summary;caption=route.basis;
     }else{
       const ground=groundEL(dong),diff=p.road-ground,asphalt=360*p.width;
@@ -86,7 +99,7 @@ export function setupSection({selected,apply}){
     $('applyRoad').textContent=lower===active?'닫기':(lower?'서측 도로 66m 가정 적용':'LH 도로 계획고 적용');
   }
   function open(){
-    key=({ '#south':'south', '#fire':'303', '#gate':'entrance', '#decks':'pair306', '#cafe':'pair307', '#north-stair':'north', '#east':'east', '#north':'north' })[location.hash]||String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
+    key=({ '#south':'south','#podium':'pair306','#b2':'south', '#fire':'303', '#gate':'entrance', '#decks':'pair306', '#cafe':'pair307', '#north-stair':'north', '#east':'east', '#north':'north' })[location.hash]||String(selected()||306);lower=active;$('roadMode').value=active?'lower':'plan';
     draw();dialog.showModal();dialog.scrollTop=0;
   }
   for(const b of buttons)b.onclick=()=>{key=b.dataset.front;draw()};

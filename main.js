@@ -108,7 +108,23 @@ function field(id,label,values,selected,format,update,formatOption=format){
   $('fields').append(div);
 }
 let lowerRoad=false;
+const placeNotes={
+  '#district':'LH 공사계획평면도 C-E-001 기준 · 주변 건물의 위치와 외관은 예시입니다.',
+  '#market':'상업 1·2 · 근린생활 3 · 하천 1과 근린공원 2  |  점포 외관과 수위는 추정입니다.',
+  '#gate':'동측 주출입구 · 문주 지반 55.95 m · 경사로 입구 55.80 m',
+  '#north-stair':'북측 부출입구 · 경비실 바닥 63.55 m · 외부계단 2로 상부와 연결',
+  '#podium':'306동 · 주민공동시설 3 상부 소방도로 69 m · 어린이집 쪽 보행로 64 m',
+  '#decks':'어린이집 · 하부 주민공동시설 · 유아놀이터와 중앙광장',
+  '#cafe':'307동과 308동 사이 · 주민카페 연결부 아래 외부계단 3',
+  '#fire':'303동 앞 소방차 전용구역 · 소방차는 크기 비교용 예시입니다.',
+  '#south':'동측 교차로에서 B2 남쪽까지 도로 높이 55.76 m를 가정했습니다.',
+  '#b2':'월암 디에트르 레이크파크 · B2 7개 동 703세대 · 배치도 기준 추정',
+  '#garden':'북쪽 기준 A3 배치 · 눈 모양 버튼으로 동 번호를 숨길 수 있습니다.'
+};
+const sceneViews=Array.from($('siteView').options,o=>o.value);
+const initialPlace=()=>sceneViews.includes(location.hash)?location.hash:'#a3';
 function siteNotice(){
+  if(mode==='site'&&placeNotes[initialPlace()])return placeNotes[initialPlace()];
   return dong+'동 지반고 '+groundEL(dong)+'m · '+floor+'층 바닥 약 '+floorEL(dong,floor).toFixed(1)+'m · '+(lowerRoad?'서측 도로 66m 가정':'지형 추정');
 }
 setupSection({selected:()=>view==='inside'&&!selectedHome()?(type.endsWith('2')?301:306):dong,apply(lower){
@@ -145,7 +161,29 @@ buildings.forEach(b=>{
   pin.innerHTML='<button aria-label="'+b+'동 선택">'+icon('map-pin',16)+b+'동</button>';
   pin.firstElementChild.onclick=()=>selectDong(b);$('pins').append(pin)
 });
-function project(points){
+function project(points,landmarks=[]){
+  const placeOnly=landmarks.length>0;
+  for(const el of all('#pins .pin'))el.hidden=placeOnly;
+  const old=all('#pins .place');
+  if(old.length!==landmarks.length){
+    old.forEach(n=>n.remove());
+    for(const {label,key,kind} of landmarks){
+      const el=document.createElement(key?'button':'span');
+      el.className='place '+(kind||'');el.textContent=label;
+      if(key)el.onclick=()=>choosePlace(key);
+      $('pins').append(el);
+    }
+  }
+  if(placeOnly){
+    const used=[];
+    all('#pins .place').forEach((el,i)=>{
+      const {x,y}=landmarks[i],w=innerWidth<791?67:91;
+      el.hidden=used.some(([a,b])=>Math.abs(x-a)<w&&Math.abs(y-b)<38);
+      if(!el.hidden)used.push([x,y]);
+      el.style.left=x+'px';el.style.top=y+'px';
+    });
+    return;
+  }
   const narrow=innerWidth<791,placed=[];
   const pinW=narrow?(innerWidth<371?43:innerWidth<481?48:58):innerWidth<901?62:innerWidth<1131?74:85;
   const pinH=narrow?30:40;
@@ -180,11 +218,23 @@ async function loadScene(name,init){
 function orbitState(top,rotate){
   isTop=top;auto=rotate;toggle($('topView'),top);toggle($('auto'),auto);
 }
+function setPlaceUI(enabled){
+  const key=initialPlace(),scenic=enabled&&!!placeNotes[key];
+  $('siteView').hidden=!enabled;$('siteView').value=key;
+  $('home').classList.toggle('scenic',scenic);$('findHome').hidden=!scenic;
+  $('notice').textContent=enabled?siteNotice():'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
+}
+function choosePlace(key){
+  if(location.hash===key)siteLink();
+  else location.hash=key;
+}
+$('siteView').onchange=e=>choosePlace(e.target.value);
+clicked('findHome',()=>choosePlace('#a3'));
 function switchMode(next,pose){
   stop();mode=next;
   const site=next==='site';
   $('aerial').hidden=site;$('site').hidden=!site;$('orbit-tools').hidden=!site;
-  $('notice').textContent=site?siteNotice():'본 조감도는 이해를 돕기 위한 예시로 실제와 다를 수 있습니다.';
+  setPlaceUI(site);
   all('[data-mode]').forEach(el=>toggle(el,el.dataset.mode===mode));
   if(!site){aerial.reset();return}
   if(!pose)orbitState(location.hash==='#garden',false);
@@ -388,7 +438,13 @@ clicked('full',toggleFullscreen);
 
 // Allow links between different viewpoints in the same tab.
 function siteLink(){
-  if(!['#garden','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))return;
+  if(!sceneViews.includes(location.hash))return;
+  if(view==='home'&&mode==='site'&&model?.setView){
+    setPlaceUI(true);
+    orbitState(location.hash==='#garden',false);
+    model.setView(location.hash);
+    return;
+  }
   if(view==='home')switchMode('site');
   else{mode='site';navigate('home')}
 }

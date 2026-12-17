@@ -21,7 +21,8 @@ function obstructed(x,y,z,dx,dy,dz,bodies,limit=Infinity) {
     const a=q.c*dx-q.s*dz||1e-10,b=q.s*dx+q.c*dz||1e-10;
     const tx=-px/a,tz=-pz/b,rx=q.a/Math.abs(a),rz=q.b/Math.abs(b);
     const near=Math.max(0,tx-rx,tz-rz),far=Math.min(limit,tx+rx,tz+rz);
-    if(near<far && y+dy*(dy<0?far:near)<q.top)return true;
+    if(near<far && y+dy*(dy<0?far:near)<q.top &&
+       y+dy*(dy<0?near:far)>(q.bottom??-Infinity))return true;
   }
   return false;
 }

@@ -1,4 +1,6 @@
-import {datum,gradedY,axis,eastX} from './levels.js';
+import {mapTerrain} from './district.js';
+import {regionalGrade,reserved} from './district-plan.js';
+import {datum,gradedY} from './levels.js';
 import * as THREE from 'three';
 import {terrainSize as N,cell,elevations} from './elevation.js';
 
@@ -23,7 +25,7 @@ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   const idx=i+j*N,x=(i-half)*cell,z=(j-half)*cell;
   const h=elevations.charCodeAt(idx)-datum;
   const t=THREE.MathUtils.smoothstep(Math.max(Math.abs(x)-92,Math.abs(z-232)-105),0,54);
-  terrain[idx]=inLake(x,z)?waterY-3:THREE.MathUtils.lerp(-.12,h,t);
+  terrain[idx]=inLake(x,z)?waterY-3:regionalGrade(x,z,THREE.MathUtils.lerp(-.12,h,t));
 }
 function coarse(x,z){
   const i=THREE.MathUtils.clamp(half+x/cell,0,N-1.001),j=THREE.MathUtils.clamp(half+z/cell,0,N-1.001);
@@ -93,6 +95,7 @@ export function addLandscape(group){
   geo.setIndex(new THREE.BufferAttribute(tris,1));
   geo.computeVertexNormals();
   const ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));
+  mapTerrain(geo,ground.material);
   ground.receiveShadow=true;group.add(ground);
   const lakeGeo=new THREE.ShapeGeometry(new THREE.Shape(shore.map(([x,z])=>new THREE.Vector2(x,-z))));
   lakeGeo.rotateX(-Math.PI/2);
@@ -120,7 +123,10 @@ export function addLandscape(group){
   let count=0;
   for(let i=0;i<21500&&count<12500;i++){
     const x=random()*3000-1900,z=random()*3000-1500,h=grade(x,z);
-    if(z>125&&z<465&&Math.abs(x-(eastX(z/axis+550)-372)*axis)<16)continue;
+    if(x>-160&&x<685&&z>-707&&z<669){
+      if(reserved(x,z,5))continue;
+      if(x>-135&&x<530&&z>-261&&z<388)continue;
+    }
     if((Math.abs(x)<143&&z>-170&&z<340)||inLake(x,z)||h<waterY+1)continue;
     if(h<-11&&random()>.37)continue;
     const s=3+random()*5;
@@ -146,7 +152,7 @@ export function addLandscape(group){
   count=0;
   for(let i=0;i<1800&&count<380;i++){
     const x=random()*2900-1800,z=random()*3200-1600,h=grade(x,z);
-    if(inLake(x,z)||h<waterY+1||h>-8||(x>-230&&x<270&&Math.abs(z)<430))continue;
+    if((x>-160&&x<680&&z>-644&&z<670)||inLake(x,z)||h<waterY+1||h>-8||(x>-230&&x<270&&Math.abs(z)<430))continue;
     const size=6+random()*11,high=4+random()*8;
     t.position.set(x,h+high*.35,z);t.scale.set(size,high,size*.76);
     t.rotation.y=(random()-.5)*.34;t.updateMatrix();

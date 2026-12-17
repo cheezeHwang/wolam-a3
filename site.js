@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import {addFireEngine} from './engine.js';
+import {b2Point} from './neighbour.js';
 import {buildBlocks} from './world.js';
 
 export function createSite(container, {dong, onSelect, onProject, pose, engine=true} = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xadc6b6);
-  scene.fog = new THREE.FogExp2(0xb5c7b2, .00075);
+  scene.fog = new THREE.FogExp2(0xb5c7b2, .00025);
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
   renderer.shadowMap.enabled = true;
@@ -21,14 +22,14 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
   Object.assign(renderer.domElement.style, {display:'block', width:'100%', height:'100%', touchAction:'none'});
   container.append(renderer.domElement);
 
-  const camera = new THREE.OrthographicCamera(-140,140,100,-100,.1,1450);
+  const camera = new THREE.OrthographicCamera(-140,140,100,-100,.1,3200);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = .12;
   controls.minPolarAngle = .01;
   controls.maxPolarAngle = 1.48;
   controls.autoRotateSpeed = .65;
-  controls.minZoom = .38;
+  controls.minZoom = .115;
   controls.maxZoom = 5;
   controls.rotateSpeed = .6;
   controls.zoomSpeed = .7;
@@ -47,23 +48,41 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
   const {front,back,end,pick,anchors,selectable}=buildBlocks(scene,renderer);
   const truck=addFireEngine(scene);
   truck.visible=engine;
-  const distance = 380;
-  const approach=location.hash;
+  const distance = 1190;
+  let approach=location.hash;
   const mobile=innerWidth<791;
   // [target in metres, azimuth, polar angle, zoom]
   const views={
+    '#district':[[128,6,20],-.73,.79,mobile?.36:.252],
+    '#market':[[162,4,60],-.29,.72,mobile?1.3:1.1],
+    '#b2':[[0,24,230],-.72,.80,mobile?1.1:.74],
+    '#podium':[[-11,5,-24],.88,.53,4.25],
     '#fire':[[65,-1,17],.24,.41,5],
     '#south':[[96,-5,248],1.42,.82,mobile?.92:1.04],
     '#west':[[-26,mobile?39:24,-16],-1.70,1.09,1],
     '#east':[[72,mobile?37:19,31],1.41,1.09,1],
     '#north':[[0,mobile?38:22,-62],2.81,1.09,1],
-    '#gate':[[82,-2,120],1.05,1.20,4],
+    '#gate':[[76,-4.8,128],1.10,.96,4.7],
     '#decks':[[4,5,1],1.1,.37,mobile?2.32:2.07],
     '#cafe':[[-22,3,17],1.82,.55,4.05],
-    '#north-stair':[[-27,3,-79],2.57,.9,4]
+    '#north-stair':[[-10,2,-70],2.36,1.09,4.55]
   };
-  const [target,azimuth,angle,zoom]=views[approach]||[[0,30,0],-.99,.91,1];
-  const orbitTarget=new THREE.Vector3(...target);
+  const areas={
+    '#district':[
+      ['월암 A3',0,40,2,'#a3','primary'],['디에트르 B2',-26,51,241,'#b2'],
+      ['상업용지',138,15,35,'#market'],['하천 1',211,0,160,'#market','water'],
+      ['초등학교 용지',295,15,38,'#market'],['단독주택 용지',478,10,34],
+      ['A1',199,45,-310],['A2',415,45,-267]
+    ],
+    '#market':[['상업 1',147,14,-6],['상업 2',129,14,47],['근린생활 3',172,11,72],
+      ['주차장 2',133,-7,107],['하천 1',214,0,90,null,'water'],['초등학교 용지',285,6,37]],
+    '#b2':[[201,309,550,8],[202,304,447,29],[203,304,300,29],[204,277,217,29],
+      [205,426,309,28],[206,420,393,29],[207,391,506,26]].map(([id,u,v,n])=>{
+        const [x,z]=b2Point(u,v);return [id+'동',x,n*2.9+5,z,null,'b2num'];
+      }),
+    '#decks':[['어린이집',0,3,-8],['주민공동시설 3',-16,2,-24,'#podium'],['주민카페',-26,15,22,'#cafe'],['중앙광장',19,1,12]],
+  };
+  const orbitTarget=new THREE.Vector3();
   let top = approach==='#garden';
   const projected = new THREE.Vector3();
   let width, height;
@@ -81,9 +100,11 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
     renderer.setSize(width,height,false);
   }
   function positionCamera() {
+    const [target,azimuth,angle,zoom]=views[approach]||[[0,30,0],-.99,.91,1];
+    orbitTarget.set(...target);
     const polar=top ? .01 : angle, bearing=top ? 0 : azimuth;
-    const scale=Math.min((width-36)/212,Math.max(height*.48,height-278)/(innerWidth<791?245:264));
-    const center=top?new THREE.Vector3(1,3,10+(innerWidth<791?17:36)/scale):orbitTarget;
+    const scale=Math.min((width-36)/208,Math.max(height*.48,height-(approach==='#garden'?144:278))/264);
+    const center=top?new THREE.Vector3(1,3,10+(approach==='#garden'?(mobile?-27:0):36)/scale):orbitTarget;
     controls.target.copy(center);
     camera.position.set(
       center.x + distance*Math.sin(polar)*Math.sin(bearing),
@@ -102,10 +123,14 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
   }
   function project() {
     if(!onProject) return;
+    const places=top?[]:(areas[approach]||[]).map(([label,x,y,z,key,kind])=>{
+      projected.set(x,y,z).project(camera);
+      return {label,key,kind,x:(projected.x*.5+.5)*width,y:(.5-projected.y*.5)*height};
+    });
     onProject(Object.entries(anchors).map(([id,point]) => {
       projected.copy(point).project(camera);
       return {dong:Number(id),x:(projected.x*.5+.5)*width,y:(.5-projected.y*.5)*height};
-    }));
+    }),places);
   }
   let requestRender = true;
   let frame;
@@ -166,6 +191,10 @@ export function createSite(container, {dong, onSelect, onProject, pose, engine=t
 
   return {
     select,
+    setView(key){
+      approach=key;controls.autoRotate=false;top=key==='#garden';
+      fit();positionCamera();invalidate();
+    },
     getPose(){return {top,rotate:controls.autoRotate,target:controls.target.clone(),position:camera.position.clone(),zoom:camera.zoom}},
     zoom(factor){
       camera.zoom = THREE.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
