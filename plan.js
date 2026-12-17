@@ -1,3 +1,4 @@
+import {finishFor} from './fridge-finish.js';
 import {pantryLayout} from './pantry.js';
 const rect = (x, y, w, h, fill, stroke = 'none', radius = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${radius}"/>`;
@@ -55,19 +56,61 @@ function lounge(x,y) {
     circle(88,60,4,'#a2a796','#858f7b'));
 }
 
-function dining(x,y) {
-  return translated(x,y,
-    rect(2,0,44,25,'#b3b3ae','#8c8f89',2) +
-    rect(12,28,24,14,'#e1dbd0',furnitureLine,5) +
-    rect(12,69,24,14,'#e1dbd0',furnitureLine,5) +
-    rect(0,36,48,39,'#93938b','#7d7e78',3) +
-    rect(7,43,13,21,'#a1a996','none',2) +
-    rect(28,43,13,21,'#a1a996','none',2) +
-    circle(13,53,6,porcelain,'#cbc8bf') +
-    circle(35,53,6,porcelain,'#cbc8bf') +
-    circle(23,12,5,'#ab9a83','#817663') +
-    circle(20,9,2,'#ac7c75','none') +
-    circle(26,8,2,'#c49187','none'));
+function dining(x,y,length=66) {
+  const chairs = [-29,29].flatMap(cx => [-16.5,16.5].map(cy =>
+    rect(cx-10,cy-9.5,20,19,'#e1dbd0',furnitureLine,4))).join('');
+  const settings = [-10.5,10.5].flatMap(cx => [-16.5,16.5].map(cy =>
+    rect(cx-6,cy-7,12,14,'#dedfd3','none',2) +
+    circle(cx,cy,4,porcelain,'#cbc8bf'))).join('');
+  return translated(x,y,chairs +
+    rect(-20,-length/2,40,length,'#b5a188','#9b876f',3) +
+    settings + circle(0,0,3,'#af806e','#96745e'));
+}
+
+function refrigeratorBay(width,depth,fridgeFinish) {
+  return rect(0,0,width,depth,'#eeeae2',furnitureLine) +
+    '<g data-fridge="true"><title>냉장고</title>' +
+    rect(4,3,width-8,depth-2,finishFor(fridgeFinish).color,'#857e74',2) +
+    path(`M4 ${depth-5}h${width-8}M${width/2} ${depth-5}v6`,'#798689',1.4) +
+    path(`M${width/2-10} ${depth+1}h7m6 0h7`,'#505f64',2) + '</g>' +
+    path(`M2 ${depth}V3H${width-2}V${depth}`,'#b4aea2',2);
+}
+
+function tallKitchenStorage(width,depth,open) {
+  const column = width/2;
+  const cabinet = rect(0,0,width,depth,'#eee9e0',furnitureLine) +
+    path(`M${column} 0V${depth}`,furnitureLine) +
+    rect(column+4,depth/2,column-8,depth/2-3,'#c5b5a2',furnitureLine,1);
+  if (!open) {
+    return cabinet + path(`M${column-9} ${depth-4}h5m8 0h5`,'#958b7e',1.5);
+  }
+  const doors = [0,width].map((hinge,i) => {
+    const direction = i===0 ? 1 : -1;
+    const front = hinge+direction*8;
+    return path(`M${hinge} ${depth}L${front} ${depth+column-2}`,'#82796b',2.5) +
+      path(`M${front} ${depth+column-2}Q${hinge+direction*(column-2)} ${depth+19} ${hinge+direction*column} ${depth}`,'#b8afa0',.8);
+  }).join('');
+  return cabinet + path(`M4 10H${column-4}m0 8H4m0 8H${column-4}`,'#b3a89a') + doors;
+}
+
+function kitchenWorktop(length,depth) {
+  return rect(0,0,length,depth,'#e3dbcc',furnitureLine,1) +
+    path(`M0 15H${length}M${length/2} 15V${depth}`,'#c3b7a5');
+}
+
+function kitchenBank(x,y,vertical,{upgraded,storage,open,fridgeFinish}) {
+  const bay = 58;
+  const depth = 37;
+  const secondBay = storage ? tallKitchenStorage(bay,depth,open) : refrigeratorBay(bay,depth,fridgeFinish);
+  const remainder = upgraded ? translated(bay,0,kitchenWorktop(vertical ? 82 : bay,33))
+    : translated(bay,0,secondBay) + (vertical ? translated(bay*2,0,kitchenWorktop(24,33)) : '');
+  const fixtures = refrigeratorBay(bay,depth,fridgeFinish)+remainder;
+  return translated(x,y,vertical ? `<g transform="rotate(-90)">${fixtures}</g>` : fixtures);
+}
+
+function kitchenIsland(x,y,w,h,vertical=false) {
+  const line = vertical ? `M${x+4} ${y+4}V${y+h-4}` : `M${x+4} ${y+h-4}H${x+w-4}`;
+  return rect(x,y,w,h,'#e3dbcc',furnitureLine,2) + path(line,'#c6b9a5');
 }
 
 function study(x,y) {
@@ -201,17 +244,18 @@ function pantryPlan(b,mode,accessible,entryDoor){
   return result;
 }
 
-function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "basic", entryDoor=false}) {
+function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "basic", island=false, fridgeStorage=false, fridgeFinish,storageOpen=false, entryDoor=false}) {
   const windowStart = 46;
   const roomTwoDoor = accessible ? 439 : 428;
   const entry=pantryPlan(false,pantry,accessible,entryDoor);
   const pantryEdge=entry.edge;
-  const kitchenBack = wardrobe(177,23,170,42,5) + sink(227,28,45,26) + burner(303,30);
-  const kitchenSide = kitchen === 'basic' ? wardrobe(178,65,36,122,1) :
-    wardrobe(178,65,40,122,4) + rect(182,79,32,25,'#c5c7c0',furnitureLine,2);
-  const island = kitchen === 'island' ? rect(274,115,108,30,'#dddbd2',furnitureLine,2) +
-    rect(383,115,21,67,cabinetry,furnitureLine) + path('M274 140H382','#b9b6ad') : kitchen==='upgrade'?rect(274,115,69,30,cabinetry,furnitureLine):
-    dining(292,70);
+  const upgraded = !accessible && kitchen==='upgrade';
+  const storage = !accessible && !upgraded && fridgeStorage;
+  const kitchenBack = wardrobe(178,23,169,33,5) + sink(227,26,45,26) + burner(303,30);
+  const kitchenSide = kitchenBank(178,196,true,{upgraded,storage,open:storageOpen,fridgeFinish});
+  const kitchenFixtures = kitchenBack + kitchenSide +
+    (accessible ? dining(278,168,71) : dining(291,193)) +
+    (!accessible && island ? kitchenIsland(267,124,69,31) : '');
   return {
     silhouette:'M0 0H449V109H563V88H653V419H0Z',
     perimeter:`M${entry.dl} ${entry.dz}H449V0H0V419H653V88H563V${entry.dz}H${entry.dr}`,
@@ -231,7 +275,7 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
       ]),
       room('드레스룸','M4 87H88V194H4Z',45,145,wardrobe(7,108,22,83,1),'plan-oak',true),
       room('욕실2','M95 114H170V197H95Z',128,135,sink(151,120,16,24)+toilet(132,153),'plan-tile',true),
-      room('주방',`M176 21H350V108H${pantryEdge-4}V187H372V230H183V199H176Z`,291,164,kitchenBack+kitchenSide+island),
+      room('주방',`M176 21H350V108H${pantryEdge-4}V187H372V230H183V199H176Z`,286,107,kitchenFixtures),
       room('발코니','M358 8H445V105H358Z',399,66,laundry(388,67),'plan-tile',true),
       room('실외기실','M4 9H131V79H4Z',65,35,equipment(10,27),'plan-tile',true),
       ...(entry.corridor?[entry.corridor]:[]),entry.area,
@@ -256,11 +300,16 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
   };
 }
 
-function bPlan(b2, {merged = false, kitchen="basic",entryDoor=false}) {
+function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
   const rear = b2 ? 42 : 41;
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;
+  const upgraded = kitchen==='upgrade';
+  const kitchenFixtures = kitchenBank(526,49,false,{upgraded,storage:!upgraded && fridgeStorage,open:storageOpen,fridgeFinish}) +
+    wardrobe(700,102,41,135,1) + translated(738,116,'<g transform="rotate(90)">'+sink(0,0,46,29)+'</g>') +
+    translated(738,196,'<g transform="rotate(90)">'+burner(0,0)+'</g>') +
+    dining(565,158) + (island ? kitchenIsland(617,152,31,77,true) : '');
   return {
     silhouette:`M0 ${rear}H195V72H344V${rear}H648V0H${acWall}V96H756V374H0Z`,
     perimeter:`M${entry.dl} ${entry.dz}H195V${rear}H0V374H756V96H${acWall}V0H648V${rear}H344V${entry.dz}H${entry.dr}`,
@@ -282,7 +331,7 @@ function bPlan(b2, {merged = false, kitchen="basic",entryDoor=false}) {
       entry.foyer,
       entry.area,
       room('욕실1','M362 56H477V139H362Z',427,95,bath(365,59,40,74)+sink(410,65,24,21)+toilet(447,64),'plan-tile',true),
-      room('주방',`M523 47H645V100H752V${balconyY-3}H643V182H523Z`,628,b2?136:167,wardrobe(526,49,116,32,4)+wardrobe(700,102,41,135,1)+translated(738,116,'<g transform="rotate(90)">'+sink(0,0,46,29)+'</g>')+translated(738,196,'<g transform="rotate(90)">'+burner(0,0)+'</g>')+dining(549,130)+(kitchen==='upgrade'?rect(617,157,31,77,cabinetry,furnitureLine):'')),
+      room('주방',`M523 47H645V100H752V${balconyY-3}H643V182H523Z`,662,124,kitchenFixtures),
       room('실외기실',`M652 6H${acWall-4}V92H652Z`,696,34,equipment(659,47),'plan-tile',true),
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],

@@ -2,6 +2,7 @@ import {configureTerrain} from './landscape.js';
 export {configureTerrain};
 import {addSky} from './sky.js';
 import { addEntry } from './entry.js';
+import {finishFor} from './fridge-finish.js';
 import { addKitchen } from './kitchen.js';
 import { displayFurniture } from './decor.js';
 import { buildUnit } from './shell.js';
@@ -40,6 +41,8 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
   const mat = (color, roughness=.82, metalness=0) => new THREE.MeshStandardMaterial({color, roughness, metalness});
   const materials = Object.fromEntries(Object.entries(PALETTE).map(([key, value])=>[key,mat(value)]));
   const M=materials;
+  const initialFinish=finishFor(options?.fridgeFinish);
+  M.appliance=mat(initialFinish.color,.34,initialFinish.metal);
   M.brass.metalness = .68;
   M.brass.roughness = .30;
   const texture = (kind) => {
@@ -134,7 +137,7 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
   const accessible = String(type).includes('55A-H');
   const variant = String(type).endsWith('2');
 
-  options??={lighting:'indirect',fanInstalled:true,kitchen:accessible?'basic':isB?'upgrade':'island',wardrobe:accessible?'none':'vanity',dressing:!accessible,builtIn:!accessible,dishwasher:!accessible};
+  options??={lighting:'indirect',fanInstalled:true,kitchen:accessible?'basic':'upgrade',island:!accessible,wardrobe:accessible?'none':'vanity',dressing:!accessible,builtIn:!accessible,dishwasher:!accessible};
   const ctx={THREE,box,cylinder,sphere,upholstered,mat,M,ceiling,furniture,shell,blocker,isB,variant,accessible,plant,artwork,curtain,floors,options};
   Object.assign(ctx,buildUnit(ctx));
   const {width,depth,footprint,baths}=ctx;
@@ -147,6 +150,8 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
   const rooms3D=[
     roomView('거실',ctx.tx+.02,3.84,ctx.tx,1.25,.80,76),
     isB?roomView('주방',11.62,2.62,13.27,1.20,5.02,82):roomView('주방',5.48,3.40,5.15,1.13,7.28,77),
+    isB ? roomView('냉장고장',11.83,3.68,options.fridgeStorage?11.94:11.36,1.15,5.57,78,1.36)
+      : roomView('냉장고장',6.10,6.22,4.13,1.13,options.fridgeStorage?6.20:5.56,78,1.36),
     roomView('침실1',2.88,3.61,1.65,1.06,1.35,78),
     isB?roomView('침실2',5.84,3.02,4.63,1.03,1.12,76):roomView('침실2',7.92,3.07,8.85,1.03,1.19,76),
     isB?roomView('침실3',7.94,3.03,7.32,1.01,1.14,80):roomView('침실3',10.52,3,11.26,1.05,1.18,78),
@@ -464,6 +469,12 @@ export function createInterior(container, {type, dong, floor, ho, options, mirro
         y:1.46,yaw:sign*1.755,pitch:-.083,targetFov:61});
     },
     configureTerrain,go:jump, zoom, viewLake, setOverview, setNight,setSun,setFan(value){spin=Boolean(value&&fan);dirty=true;},
+    setFridgeFinish(key){
+      const finish=finishFor(key);
+      M.appliance.color.set(finish.color);
+      M.appliance.metalness=finish.metal;
+      dirty=true;
+    },
     setFurniture(value){
       furniture.visible=Boolean(value);
       if(value&&!isWalkable(pos.x,pos.z))jump(activeRoom.name);

@@ -320,6 +320,7 @@ body.immersive{--head:0px}
 #optionFields{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 5px;font-size:13px;font-weight:620}
 #optionFields select{border:1px solid #dce5e1;border-radius:7px;padding:4px 4px 4px 6px;min-height:32px;max-width:100%;font-size:12px;background:#f8faf9}
 #optionFields input{justify-self:end;width:19px;height:19px;margin:3px 6px 3px 0;accent-color:var(--teal);cursor:pointer}
+#fridgeStorageNote{grid-column:1/-1;color:#52665d;font-size:11px;font-weight:500;line-height:1.4;word-break:keep-all}
 .option-rooms{display:flex;flex-wrap:wrap;gap:4px;padding-top:10px}
 .option-rooms button{font-size:11px;font-weight:650;color:var(--teal);min-height:27px;padding:0 6px;gap:3px;border-radius:7px;background:#edf5f2}
 .option-rooms button:hover{background:#d9ece4}
@@ -356,11 +357,17 @@ body.immersive{--head:0px}
 .pantry-size{margin-top:8px;font-size:11px;line-height:1.5;color:#52665d;word-break:keep-all}
 #fan:disabled{opacity:.36;cursor:default}
 
-#planStorage{display:flex;align-items:center;gap:10px;color:var(--teal);font-weight:680;font-size:14px;margin-left:auto}
-#planPantry{font-size:14px;font-weight:600;background:white;border:1px solid var(--line);border-radius:10px;padding:9px 8px;color:var(--ink);cursor:pointer}
-@media(max-width:1050px){.planHead:has(#planStorage:not([hidden])) h1{display:none}#planStorage{margin-left:0}}
-@media(max-width:790px){.planHead{flex-wrap:wrap;gap:10px}#planStorage{order:2;justify-content:center;width:100%;font-size:13px}#planPantry{font-size:13px;padding:7px 6px}}
-@media(orientation:landscape) and (max-height:470px){#planStorage{width:auto;font-size:0;gap:0}#planPantry{font-size:12px;padding:5px 2px}.planHead{gap:5px}}
+.plan-options,#planKitchen,#planKitchen label,#planStorage{display:flex;align-items:center;gap:8px;color:var(--teal);font-weight:680;font-size:13px}
+.plan-options{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.plan-options:not(:has(:is(#planStorage,#planKitchen):not([hidden]))){display:none}
+#planKitchen{flex-wrap:wrap;justify-content:center}
+#planKitchen label,#planStorage{white-space:nowrap}
+.plan-options select{min-width:0;font-size:13px;font-weight:600;background:white;border:1px solid var(--line);border-radius:10px;padding:7px 6px;color:var(--ink);cursor:pointer}
+#planKitchen input{width:16px;height:16px;margin:0;accent-color:var(--teal);cursor:pointer}
+@media(max-width:1050px){.planHead:has(.plan-options :is(#planStorage,#planKitchen):not([hidden])) h1{display:none}.plan-options{margin-left:0}}
+@media(max-width:790px){.planHead{flex-wrap:wrap;gap:7px}.plan-options{justify-content:center;max-width:100%;padding:0 5px;gap:5px 8px}#planStorage{font-size:0;gap:0}}
+@media(max-width:360px){#planKitchen{gap:5px}#planKitchen label,.plan-options select{font-size:12px}#planKitchen label{gap:4px}.plan-options select{padding-inline:4px}}
+@media(orientation:landscape) and (max-height:470px){#planStorage{font-size:0;gap:0}.plan-options select{font-size:12px;padding:5px 2px}.planHead{gap:5px}}
 .sun-extra{margin-top:11px;padding:11px 12px;border-radius:12px;background:#edf5f2;color:var(--deep);font-size:13px}
 .sun-extra label,.lake-view{display:flex;align-items:center;justify-content:space-between;font-weight:700;gap:5px}
 .sun-extra label{cursor:pointer}
@@ -389,3 +396,20 @@ body.immersive{--head:0px}
 .sectionBody a{display:inline-block;margin:12px 0 18px;font-weight:630;color:var(--teal)}
 #applyRoad{width:100%;height:48px}
 @media(max-width:480px){.sectionBody{padding:15px 17px;font-size:14px}#roadMode{font-size:13px}#orbit-tools button{padding:0 7px}}
+
+.planHead h1{white-space:nowrap}
+.planHead .types{flex-shrink:0}
+#sectionDialog .fronts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:14px}
+#sectionDialog .road-routes{grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0 14px}
+#sectionDialog .fronts button{height:33px;white-space:nowrap}
+#sectionDialog .fronts button:hover:not([aria-pressed=true]){background:#d7eae3}
+#sectionDialog .sectionBody{padding-top:13px}
+#profileSummary{font-size:16px;margin-top:12px}
+#westAssumption[hidden]{display:none}
+#optionFields label[for="kitchenOption"]{white-space:nowrap}
+#optionFields #kitchenOption{width:197px;max-width:calc(100vw - 136px)}
+@media(max-width:790px){#sectionDialog .fronts{font-size:13px}#sectionDialog .road-routes button{font-size:12px}}
+
+#sectionDialog .cuts{grid-template-columns:repeat(3,minmax(0,1fr));margin:-7px 0 12px}
+#sectionDialog #profileGraph{display:block;max-height:185px}
+@media(max-width:480px){#sectionDialog .cuts button{font-size:12px;padding:0 1px}}

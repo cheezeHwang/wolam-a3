@@ -1,4 +1,5 @@
-import {datum,axis,wx,wz,storey,firstRise,groundEL,floorEL,westRoad,northRoad,eastRoad,roadX} from './levels.js';
+import {addCommunity} from './community.js';
+import {datum,axis,wx,wz,storey,firstRise,groundEL,floorEL,westRoad,northRoad,eastRoad,roadX,crossStreets,gates,gateLevel,rampLevel,deckX} from './levels.js';
 import {addLandscape,grade} from './landscape.js';
 import {buildNeighbour} from './neighbour.js';
 import * as THREE from 'three';
@@ -77,11 +78,11 @@ export function buildBlocks(scene, renderer, omit=null) {
       }
     }
   }
-  const border = [[121,137],[210,184],[300,263],[368,331],[430,367],[637,420],[656,447],[645,593],[651,710],[643,897],[632,968],[538,968],[451,904],[418,845],[384,773],[290,660],[263,650],[200,670],[176,657],[170,578],[121,553],[110,522],[140,441],[138,394],[94,373],[92,208]];
+  const border = [[121,137],[210,184],[300,263],[368,331],[430,367],[637,420],[656,447],[645,593],[628,646],[626,886],[571,906],[555,956],[538,968],[451,904],[418,845],[384,773],[290,660],[263,650],[200,670],[176,657],[170,578],[121,553],[110,522],[140,441],[138,394],[94,373],[92,208]];
 
   ribbon([...border,border[0]],1.2,.06,walk);
 
-  for(const [line,width] of [[northRoad,15],[eastRoad,15],[westRoad,21]]){
+  for(const [line,width] of [[northRoad,18],[eastRoad,18],[westRoad,21],...crossStreets.map((line,i)=>[line,i===0?9:13])]){
     for(const sign of [-1,1])ribbon(line,1.5,.014,walk,sign*(width/2+.75));
     ribbon(line,width,.024,asphalt);
     ribbon(line,.15,.053,asphaltMark);
@@ -99,11 +100,116 @@ export function buildBlocks(scene, renderer, omit=null) {
       }
     }
   }
-  ribbon([[347,288],[318,335],[379,397],[441,466],[542,551],[559,599],[629,623],[628,761],[601,886],[602,944],[687,947]],4.1,.028,asphalt);
-  ribbon([[151,253],[162,346],[202,359],[257,436],[305,490],[351,515],[420,574],[472,642],[504,722],[479,776],[513,815],[581,862]],3.0,.045,walk);
-  ribbon([[142,463],[199,516],[256,583],[299,620],[368,693],[424,754],[480,776],[594,785]],2.4,.047,walk);
-  ribbon([[279,571],[328,524],[374,468],[423,420],[501,430],[549,488],[559,599],[506,683]],2.6,.05,walk);
-  ribbon([[503,815],[521,900],[585,944],[603,945]],2.1,.052,walk);
+  // Two independent entrances. The roads finish outside the portals.
+  for(const path of Object.values(gates)){
+    const width=path===gates.east?12.4:8.2;
+    ribbon(path,width,.12,asphalt);
+    ribbon(path,.13,.16,asphaltMark);
+    for(const side of [-1,1])ribbon(path,1.25,.14,walk,(width/2+.62)*side);
+  }
+  // Egress markers and peripheral crosswalks at the two east junctions.
+  for(const [x,z] of [[702,558],[699,637],[687,918],[688,997]]){
+    for(let i=-7;i<=7;i++)ribbon([[x+i*3.5,z-6],[x+i*3.5,z+6]],.51,.115,pavingMark);
+  }
+  ribbon([[365,360],[393,393],[440,465],[542,551],[559,599],[629,623],[628,761],[601,886],[560,903]],3.7,.03,walk);
+  function gateway(x,z,y,angle){
+    const gate=new THREE.Group();
+    gate.position.set(wx(x),y-datum,wz(z));gate.rotation.y=angle;scene.add(gate);
+    for(const side of [-1,1]){
+      box(gate,stone,side*4.57,2.06,0,.68,4.12,2.6);
+      box(gate,charcoal,side*4.57,1.32,1.32,.55,2.64,.10);
+      box(gate,pavingMark,side*4.57,1,1.40,.47,.13,.04);
+    }
+    box(gate,charcoal,0,3.97,0,10.3,.52,3.35);
+    box(gate,white,0,4.31,0,10.4,.16,3.46);
+    box(gate,stone,0,.135,1.4,.49,.27,3.39);
+  }
+  gateway(305,290,64,2.54);
+  // Gate #1 beside the street. Structural sheets 437–439 give a 12.49 m
+  // opening, a 5.5 m booth and beams at +62.40 and +63.55.
+  function local(x,z,el,a){
+    const frame=new THREE.Group();
+    frame.position.set(wx(x),el-datum,wz(z));frame.rotation.y=a;
+    scene.add(frame);
+    return (material,...args)=>box(frame,material,...args);
+  }
+  const glazing=paint(0x456369),trim=paint(0x77654f);
+  const gate=local(629,957,gateLevel,Math.PI/2);
+  for(const side of [-1,1]){
+    gate(stone,side*7.92,3.25,0,1.08,6.5,1.91);
+    gate(parapet,side*7.92,3.25,1,.77,6.5,.13);
+    gate(trim,side*7.92,3.25,1.1,.24,6.5,.08);
+    gate(stone,side*6.9,.33,0,1.77,.3,5.4);
+    gate(white,side*3.14,1.05,-1.55,5.46,.09,.13);
+    gate(charcoal,side*5.91,.64,-1.55,.35,1.02,.43);
+  }
+  gate(warm,-7.54,1.6,-1.4,2.5,3.1,5.5);
+  gate(glazing,-7.54,1.98,-1.4,2.54,1.47,5.54);
+  gate(white,-7.54,3.15,-1.4,2.95,.31,5.86);
+  gate(charcoal,0,6.36,0,18.75,.32,2.21);
+  gate(parapet,0,7.02,0,18.75,1.15,2.31);
+  gate(trim,0,6.61,1.18,18.75,.14,.08);
+  gate(white,0,7.62,0,18.92,.13,2.4);
+  gate(stone,0,.26,0,.71,.28,5.45);
+  // The driveway stays outside. Only the recessed mouth beneath the deck is shown.
+  const mouth=local(594,957,rampLevel,Math.PI/2);
+  mouth(charcoal,0,2.31,-1.77,12.7,4.62,.25);
+  for(const side of [-1,1]){
+    mouth(parapet,side*8.42,4.06,1.93,3.92,7.86,.18);
+    for(let i=0;i<5;i++)mouth(stone,side*(6.81+i*.77),4.06,2.05,.13,7.73,.18);
+
+  }
+  for(const side of [-1,1]){
+    mouth(warm,side*8.49,4.05,-.76,4.52,8.1,5.3);
+    mouth(parapet,side*6.44,2.33,1.91,.52,4.66,.29);
+  }
+  mouth(stone,0,6.35,-.76,12.5,3.55,5.3);
+  mouth(parapet,0,6.72,1.94,12.75,2.6,.24);
+  for(let i=-8;i<=8;i++)mouth(stone,i*.77,6.73,2.06,.13,2.52,.16);
+  mouth(white,0,4.65,2.11,13.65,.32,1.46);
+  mouth(grass,0,8.14,-.76,21.52,.15,5.34);
+  mouth(parapet,0,8.33,1.9,21.62,.41,.36);
+  mouth(asphalt,0,.07,-.67,12.5,.16,3.98);
+
+  // Simplified frontages. Local +Z points out of the deck toward the lower plaza.
+  function frontage(x,z,angle,length,bottom,top,n,planted=false){
+    const face=local(x,z,bottom,angle), h=top-bottom, pitch=length/n;
+    face(warm,0,h/2-.38,0,length,h+.68,5.2);
+    face(stone,0,.19,2.65,length,.54,.29);
+    face(parapet,0,h-.27,2.69,length+.06,.54,1.01);
+    face(grass,0,h-.01,0,length,.1,5.36);
+    face(white,0,h+.21,2.54,length,.45,.23);
+    if(planted){
+      face(beds,0,h+.17,1.75,length-.3,.22,1.05);
+      face(grass,0,h+.38,1.75,length-.39,.35,.97);
+    }
+    face(pavingMark,0,.035,3.34,length,.11,1.7,false);
+    const head=Math.min(3.96,h-1);
+    for(let i=0;i<n;i++){
+      const u=-length/2+pitch*(i+.5);
+      face(glazing,u,head/2+.35,2.64,pitch-.43,head,.18);
+      face(white,u,head/2+.35,2.77,.10,head,.14);
+      face(parapet,u,head+.45,2.86,pitch-.15,.22,.68);
+      face(trim,u,head-.22,2.75,pitch-.43,.11,.1);
+      if(h>6)face(stone,u,h-1.22,2.63,pitch-.34,.75,.13);
+    }
+  }
+  // Street shops below 301 and 302 (429–431).
+  frontage(636,703,Math.PI/2,112*axis,56.99,64,8);
+  frontage(636,826,Math.PI/2,134*axis,56.55,64,9);
+  frontage(615,905,.59,17.7,55.95,64,4);
+  const corner=local(641,894,55.88,.30);
+  corner(parapet,0,4.14,0,1.65,8.28,2.34);
+  corner(stone,0,4.04,1.20,.82,7.89,.18);
+  ribbon([[649,655],[649,755],[649,886],[648,898],[606,927],[606,934]],1.72,.10,walk);
+  addCommunity({local,frontage,ribbon,paint,white,warm,charcoal,stone,parapet,roof,walk,
+    grass,pavingMark,beds,glazing,trim});
+  ribbon([[151,253],[162,346],[202,359],[257,436],[234,444]],3.0,.045,walk);
+  ribbon([[462,571],[472,642],[504,722],[479,776],[513,815],[581,862]],3.0,.045,walk);
+  ribbon([[142,463],[199,516],[238,546],[249,535]],2.4,.047,walk);
+  ribbon([[350,619],[368,693],[424,754],[480,776],[594,785]],2.4,.047,walk);
+  ribbon([[391,434],[423,420],[501,430],[549,488],[559,599],[506,683]],2.6,.05,walk);
+  ribbon([[503,815],[521,900],[559,931],[566,940]],2.1,.052,walk);
   ribbon([[68,606],[103,686],[168,706],[245,697],[308,734],[354,792],[379,863],[446,962],[548,1005]],2.4,.02,walk);
   ribbon([[68,663],[102,748],[200,780],[257,834],[286,924],[383,1012]],1.7,.02,walk);
 
@@ -215,17 +321,17 @@ export function buildBlocks(scene, renderer, omit=null) {
     }
   }
 
-  for(const [x,z,angle] of [[150,343,.4],[409,754,-.2],[453,579,.5],[217,525,-.3]]){
+  for(const [x,z,angle] of [[150,343,.4],[409,754,-.2],[217,525,-.3]]){
     const group = new THREE.Group();
     group.position.set(wx(x),grade(wx(x),wz(z)),wz(z));
     group.rotation.y = angle;
     scene.add(group);
-    const play = paint(z===579 ? 0x56957c : 0x599998);
+    const play = paint(z===525 ? 0x56957c : 0x599998);
     const borderPaint = paint(0xb7b38e);
     const accent = paint(0xd88b44);
     box(group,borderPaint,0,.07,0,17,.14,11,false);
     box(group,play,0,.15,0,15.5,.13,9.5,false);
-    if(z===579){
+    if(z===525){
       for(const k of [-1,1]){
         box(group,pavingMark,7.15*k,.23,0,.12,.035,8.8,false);
         box(group,pavingMark,0,.23,4.35*k,14.3,.035,.12,false);
@@ -245,18 +351,8 @@ export function buildBlocks(scene, renderer, omit=null) {
     }
   }
 
-  const amenity = new THREE.Group();
-  amenity.position.set(wx(369),grade(wx(369),wz(520)),wz(520));
-  amenity.rotation.y = -.82;
-  scene.add(amenity);
-  box(amenity,warm,0,1.55,0,25,3.1,15);
-  box(amenity,charcoal,0,2,7.54,19,1.65,.2);
-  box(amenity,parapet,0,3.3,0,25.6,.4,15.8);
-  box(amenity,roof,0,3.57,0,23,.18,13.8);
-  box(amenity,grass,-2,3.7,0,16,.2,10.9);
-  for(const x of [-10,-7,-4,-1,2,5,8,11]) box(amenity,white,x,1.95,7.73,.14,1.85,.16);
 
-  for(const [x,z,length,rot] of [[598,592,17,.1],[598,754,17,.1],[573,914,14,0],[143,291,12,1.4],[385,598,12,.9],[538,470,12,0]]) {
+  for(const [x,z,length,rot] of [[598,592,17,.1],[598,754,17,.1],[548,912,11,0],[143,291,12,1.4],[538,470,12,0]]) {
     const group = new THREE.Group();
     group.position.set(wx(x),grade(wx(x),wz(z)),wz(z));
     group.rotation.y = rot;
@@ -271,6 +367,11 @@ export function buildBlocks(scene, renderer, omit=null) {
   function plant(x,z,s){
     if(z>110&&z<990&&Math.abs(x-roadX(z))<42)return;
     if(wz(z)>100&&wz(z)<356&&Math.abs(wx(x))<85)return;
+    if(x>578 && x<710 && Math.abs(z-957)<38)return;
+    if(x>620&&x<666&&z>621&&z<918)return;
+    if(x+z>763&&x+z<1085&&z-x>38&&z-x<321)return;
+    if(z>345&&z<660&&Math.abs(x-deckX(z))<42)return;
+    if(x>275&&x<372&&Math.abs(z+1.4*(x-346)-232)<34)return;
     treePositions.push([wx(x),wz(z),s,random()]);
   }
   for(let i=0;i<390;i++){
@@ -290,7 +391,7 @@ export function buildBlocks(scene, renderer, omit=null) {
       const west = 111 + Math.max(0,z-585)*1.15;
       if(x>west || z<645) continue;
     }
-    if([northRoad,eastRoad,westRoad].some(line => line.some(([px,pz],index) => {
+    if([northRoad,eastRoad,westRoad,...crossStreets,...Object.values(gates)].some(line => line.some(([px,pz],index) => {
       if(!index) return false;
       const [ax,az] = line[index-1];
       const dx = px-ax, dz = pz-az;
@@ -309,10 +410,20 @@ export function buildBlocks(scene, renderer, omit=null) {
       plant(ax+(bx-ax)*t+(random()-.5)*6,az+(bz-az)*t+(random()-.5)*6,2.7+random()*2.5);
     }
   }
-  // Planted buffer between the LH boundary and the eastern sidewalk of Deogyeong-daero.
-  for(let z=270;z<694;z+=13){
-    const limit=z<385?92:z<552?114:164;
-    for(let x=roadX(z)+46+random()*6;x<limit-4;x+=17+random()*10)plant(x,z+random()*7,2.2+random()*2.2);
+  // Approximate the canopy visible in the drone footage separately from the ground.
+  for(let z=270;z<705;z+=10+random()*4){
+    const limit=z<385?88:z<500?126:z<555?108:z<579?121:z<655?164:176;
+    const wooded=Math.min(1,Math.max(0,(z-355)/210));
+    for(let x=roadX(z)+49+random()*8;x<limit-4;x+=12+random()*9)
+      plant(x,z+random()*7,2.6+1.8*wooded+random()*(1.9+2*wooded));
+  }
+  // Small planted groups along the two walks. Keep the central roofs clear.
+  for(const [s,t] of [[675,93],[710,98],[742,92],[688,228],[724,230],[743,238],
+      [761,249],[780,262],[794,271],[785,283],[817,249],[841,237],[857,244],
+      [846,278],[858,312],[897,261],[902,271],[947,279],[963,281],[950,213],
+      [928,210],[902,210],[829,89],[828,122],[829,157],[963,101],[985,105],
+      [1007,106],[1030,110],[1072,136],[1073,165],[1003,213],[1030,216]]){
+    treePositions.push([wx((s-t)/2),wz((s+t)/2),2.3+(s%6)*.27,(t%8)/8]);
   }
   const crown = new THREE.IcosahedronGeometry(1,1);
   const trunk = new THREE.CylinderGeometry(.095,.18,1,5);
@@ -362,7 +473,7 @@ export function buildBlocks(scene, renderer, omit=null) {
   scene.updateMatrixWorld(true);
   const boxBatches = new Map();
   scene.traverse(object => {
-    if(!object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
+    if(object.userData.facility || !object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
     const key = object.material.uuid+'-'+object.castShadow;
     if(!boxBatches.has(key)) boxBatches.set(key,[]);
     boxBatches.get(key).push(object);
@@ -399,7 +510,7 @@ export function windowScene(parent, renderer, dong, floor, ho) {
   const context=new THREE.Group();
   const {future}=buildBlocks(context,renderer,wing);
   context.traverse(o=>{
-    if(o.isMesh){o.castShadow=!!(o.userData.dong||o.userData.neighbour);o.receiveShadow=false}
+    if(o.isMesh){o.castShadow=!!(o.userData.dong||o.userData.neighbour||o.userData.facility);o.receiveShadow=false}
   });
   context.position.set(-spotX,-height,-spotZ);
   const frame=new THREE.Group();
@@ -410,7 +521,7 @@ export function windowScene(parent, renderer, dong, floor, ho) {
   frame.updateMatrixWorld(true);
   const bodies=[];
   context.traverse(o=>{
-    if(!o.userData.dong&&!o.userData.neighbour)return;
+    if(!o.userData.dong&&!o.userData.neighbour&&!o.userData.facility)return;
     const center=o.getWorldPosition(new THREE.Vector3());
     const side=new THREE.Vector3(1,0,0).transformDirection(o.matrixWorld);
     bodies.push({x:center.x,z:center.z,top:center.y+o.scale.y/2,

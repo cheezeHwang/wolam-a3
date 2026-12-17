@@ -1,4 +1,11 @@
+import {finishes} from './fridge-finish.js';
 import {pantryLayout} from './pantry.js';
+const preference='wolam-a3:fridgeFinish';
+let fridgeFinish='ivory';
+try{
+  const saved=localStorage.getItem(preference);
+  if(Object.hasOwn(finishes,saved))fridgeFinish=saved;
+}catch{}
 const initialDate = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
 const initialMinutes = 12 * 60;
 
@@ -6,7 +13,11 @@ function preset(type, display) {
   const exhibitionLighting = display;
   display = display && type !== '55A-H';
   return {
-    kitchen: display ? (type.startsWith('55A') ? 'island' : 'upgrade') : 'basic',
+    kitchen: display ? 'upgrade' : 'basic',
+    island: display,
+    fridgeFinish,
+    fridgeStorage: false,
+    storageOpen: false,
     wardrobe: display ? 'vanity' : 'none',
     dishwasher: display,
     wideTile: display,
@@ -35,6 +46,21 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
   $('planPantry').innerHTML=$('pantryOption').innerHTML;
   $('planPantry').addEventListener('change',()=>{
     applyOptions({...options,pantry:$('planPantry').value});
+  });
+  const planKitchen = $('planKitchenOption');
+  const planIsland = $('planIslandOption');
+  const planFridgeStorage = $('planFridgeStorage');
+  planKitchen.innerHTML = $('kitchenOption').innerHTML;
+  planKitchen.addEventListener('change', () => applyOptions({...options, kitchen: planKitchen.value}));
+  planIsland.addEventListener('change', () => applyOptions({...options, island: planIsland.checked}));
+  planFridgeStorage.addEventListener('change', () => applyOptions({...options, fridgeStorage: planFridgeStorage.checked}));
+  const colorSelect=$('fridgeColorOption');
+  for (const [id,{name}] of Object.entries(finishes))colorSelect.add(new Option(name,id));
+  colorSelect.value=fridgeFinish;
+  colorSelect.addEventListener('change',()=>{
+    fridgeFinish=colorSelect.value;
+    try{localStorage.setItem(preference,fridgeFinish)}catch{}
+    applyOptions({...options,fridgeFinish});
   });
   const inputs = [...root.querySelectorAll('[data-option]')];
   let type, options, opened;
@@ -163,7 +189,15 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
       '현관 팬트리 '+size(p)+' mm\n복도 팬트리 '+size(p.corridor)+' mm · 칸막이 분리':
       p.large?'복도 팬트리(확장) '+size(p)+' mm · 복도 쪽 문 폭 '+mm(p.opening)+' mm':
       '팬트리 '+size(p)+' mm · 현관 쪽 문 폭 '+mm(p.opening)+' mm';
-    $('kitchenOption').querySelector('[value="island"]').hidden = !isA;
+    $('planKitchen').hidden = fixed;
+    planKitchen.value = options.kitchen;
+    planIsland.checked = options.island;
+    planFridgeStorage.checked = options.fridgeStorage;
+    const storageAvailable = options.kitchen === 'basic';
+    planFridgeStorage.labels[0].hidden = !storageAvailable;
+    $('fridgeStorageOption').hidden = $('fridgeStorageOption').labels[0].hidden = !storageAvailable;
+    $('fridgeStorageNote').hidden = !storageAvailable;
+    $('storageOpenOption').hidden = $('storageOpenOption').labels[0].hidden = !options.fridgeStorage;
     $('pantryLabel').hidden = $('pantryOption').hidden = !isA;
     const fanUnavailable = options.lighting !== 'indirect';
     $('fanInstalledOption').disabled = fanUnavailable;
@@ -181,7 +215,7 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
     const same = target => Object.keys(options).every(key => options[key] === target[key]);
     $('basePreset').setAttribute('aria-pressed', same(basic));
     $('displayPreset').setAttribute('aria-pressed', same(display));
-    const changes = inputs.filter(input => options[input.dataset.option] !== basic[input.dataset.option]);
+    const changes = inputs.filter(input => input.dataset.option !== 'storageOpen' && options[input.dataset.option] !== basic[input.dataset.option]);
     const names = changes.map(input => input.type === 'checkbox' ? input.labels[0].textContent : input.selectedOptions[0].textContent);
     const summary = names.length ? '기본형 대비 ' + names.join(' · ') : '기본 마감과 평면을 표시합니다.';
     $('optionSummary').textContent = fixed ? '55A-H 주거약자용의 평면과 가구는 기본형입니다. ' + summary : summary;
@@ -189,15 +223,11 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
 
   function applyOptions(next) {
     if (next.lighting !== 'indirect') next.fanInstalled = false;
+    if (next.kitchen !== 'basic') next.fridgeStorage = false;
+    if (!next.fridgeStorage || !options.fridgeStorage) next.storageOpen = false;
     if (Object.keys(options).every(key => options[key] === next[key])) return;
-    let note='';
-    if(next.pantry!=='basic'&&next.kitchen==='island'){
-      if(next.kitchen!==options.kitchen){next.pantry='basic';note='장식장 자리를 확보하려고 팬트리를 기본형으로 바꿨습니다.'}
-      else{next.kitchen='upgrade';note='팬트리 자리를 확보하려고 기본 아일랜드 구성으로 바꿨습니다.'}
-    }
     options = next;
     syncOptions();
-    if(note)$('optionSummary').textContent=note;
     onOptions(options);
   }
   $('basePreset').addEventListener('click', () => applyOptions(preset(type, false)));

@@ -1,11 +1,12 @@
+import {addFridgeStorage} from './fridge-storage.js';
 export function addKitchen({THREE, box, cylinder, sphere, upholstered, mat, M, ceiling, furniture, blocker, isB, accessible, options = {}}) {
-  const upgraded = !accessible && ['upgrade', 'island'].includes(options.kitchen);
-  const extended = upgraded && !isB && options.kitchen === 'island';
-  const upper = mat(0xeee8df, .48);
-  const base = mat(upgraded ? 0xbfb1a2 : 0xdbd1c5, .56);
+  const upgraded = !accessible && options.kitchen === 'upgrade';
+  const withStorage=!accessible && !upgraded && options.fridgeStorage;
+  const upper = mat(0xf3f0e9, .48);
+  const base = mat(0xede9e1, .56);
   const shadow = mat(0x71675d, .65);
-  const countertop = upgraded ? M.stone : mat(0xdfdad1, .40);
-  const tile = mat(upgraded ? 0xe0d6c9 : 0xeae4da, .43);
+  const countertop = withStorage ? mat(0x99958d,.39) : upgraded ? M.stone : mat(0xe3dbcc,.40);
+  const tile = mat(withStorage ? 0x8f8880 : 0xeae4da, .43);
   const grout = mat(0xc9bdaf, .85);
   const steel = mat(0xa8aca9, .29, .60);
   const chrome = mat(0xcbd2ce, .19, .68);
@@ -124,17 +125,14 @@ export function addKitchen({THREE, box, cylinder, sphere, upholstered, mat, M, c
       ring.rotation.x=-Math.PI/2;
       ring.position.set(u+dx,.885,-.369+dz);
       run.group.add(ring);
-      if (!upgraded) {
-        run.cylinder(r*.46,r*.48,.015,u+dx,.893,-.369+dz,steel);
-        run.cylinder(r*.32,r*.38,.012,u+dx,.904,-.369+dz,graphite);
-        run.box(r*2.2,.012,.012,u+dx,.909,-.369+dz,graphite);
-        run.box(.012,.012,r*2.2,u+dx,.909,-.369+dz,graphite);
-      }
+      run.cylinder(r*.46,r*.48,.015,u+dx,.893,-.369+dz,steel);
+      run.cylinder(r*.32,r*.38,.012,u+dx,.904,-.369+dz,graphite);
+      run.box(r*2.2,.012,.012,u+dx,.909,-.369+dz,graphite);
+      run.box(.012,.012,r*2.2,u+dx,.909,-.369+dz,graphite);
     }
     for (let i=0;i<3;i++) {
       const uDial = u+(i-1)*.074;
-      if (upgraded) run.box(.025,.001,.003,uDial,.885,-.575,steel);
-      else run.cylinder(.015,.015,.016,uDial,.893,-.575,graphite);
+      run.cylinder(.015,.015,.016,uDial,.893,-.575,graphite);
     }
     run.cylinder(.090,.070,.104,u+.114,.956,-.474,ceramic);
     run.cylinder(.093,.090,.014,u+.114,1.017,-.474,ceramic);
@@ -175,56 +173,80 @@ export function addKitchen({THREE, box, cylinder, sphere, upholstered, mat, M, c
   run.cylinder(.041,.035,.115, sink+.40,.929,-.140,green);
   run.cylinder(.017,.017,.028, sink+.40,.995,-.140,chrome);
 
-  function tallBank(frame) {
-    const width = 2.27;
-    frame.obstacle(width/2,-.365,width,.73);
-    frame.box(width,.330,.686,width/2,2.125,-.353,upper);
-    doors(frame,[1.125,1.145],1.96,.33,-.710,upper);
-    for (const u of [.025,1.128,2.245]) frame.box(.049,1.96,.69,u,.98,-.351,upper);
-    const fridge = 1.674;
-    frame.box(1.023,1.872,.657,fridge,.959,-.363,steel);
-    for (const side of [-1,1]) {
-      const u=fridge+side*.253;
-      frame.box(.496,1.166,.040,u,1.286,-.707,upgraded ? graphite : steel);
-      frame.box(.496,.677,.040,u,.358,-.707,upgraded ? graphite : steel);
-      frame.box(.015,.305,.022,u-side*.19,.989,-.738,chrome);
+  const bayWidth = 1.135;
+  const bayCount = upgraded ? 1 : 2;
+  const bankLength = bayWidth * bayCount;
+
+  // Illustration only. The carcass and door faces sit inside the clear opening.
+  function refrigerator(frame,u,drawers) {
+    const width=.96, finish=M.appliance, edge=mat(0x87847c,.44,.26);
+    const panel=(x,w,bottom,top)=>{
+      frame.box(w,top-bottom,.07,x,(top+bottom)/2,-.708,finish);
+      frame.box(w-.009,.006,.003,x,top-.005,-.744,chrome);
+      frame.box(w-.008,.009,.003,x,bottom+.005,-.744,edge);
+    };
+    frame.box(width-.052,.083,.604,u,.0415,-.38,graphite);
+    frame.box(width,1.804,.637,u,.981,-.354,edge);
+    frame.box(width-.012,1.788,.03,u,.98,-.683,graphite);
+    for(const side of [-1,1]){
+      const x=u+side*width/4;
+      panel(x,width/2-.011,.851,1.88);
+      if(!drawers)panel(x,width/2-.011,.086,.809);
     }
-    if (upgraded) {
-      const niche = width-fridge;
-      frame.box(1.043,1.908,.055,niche,.99,-.041,base);
-      frame.box(1.043,.903,.657,niche,.483,-.362,base);
-      frame.box(1.043,.355,.657,niche,1.785,-.362,upper);
-      frame.box(1.043,.036,.642,niche,.96,-.36,countertop);
-      frame.box(1.026,.031,.612,niche,1.39,-.35,base);
-      frame.box(.542,.255,.349,niche+.067,1.105,-.400,graphite);
-      frame.box(.408,.207,.012,niche+.026,1.106,-.581,glass);
-      frame.box(.069,.022,.012,niche+.279,1.178,-.585,M.light);
-      frame.cylinder(.082,.075,.115,niche-.279,1.035,-.450,ceramic);
-      frame.cylinder(.091,.079,.024,niche-.279,1.103,-.450,graphite);
-    } else {
-      const kimchiFridge = width-fridge;
-      frame.box(1.018,1.831,.657,kimchiFridge,.938,-.362,upper);
-      frame.box(.994,1.067,.041,kimchiFridge,1.316,-.705,steel);
-      for (const y of [.219,.581]) {
-        frame.box(.994,.349,.041,kimchiFridge,y,-.705,steel);
-        frame.box(.605,.016,.022,kimchiFridge,y+.109,-.735,chrome);
-      }
+    if(drawers){
+      panel(u,width-.011,.086,.416);
+      panel(u,width-.011,.451,.809);
     }
-  }
-  if (isB) {
-    tallBank(cabinetFrame(10.24,6.19));
-  } else {
-    tallBank(cabinetFrame(3.59,4.495,-Math.PI/2));
-    const corner = cabinetFrame(3.59,6.765,-Math.PI/2);
-    countertopRun(corner,.465);
-    drawer(corner,.233,.465,1);
-    splash(corner,.465);
-    corner.box(.81,.70,.286,.405,1.94,-.15,upper);
-    doors(corner,[.405,.405],1.59,.70,-.305,upper);
+    frame.box(width-.027,.011,.02,u,.831,-.705,steel);
+    frame.box(.094,.193,.006,u+.124,1.37,-.746,glass);
+    for(const y of [1.42,1.396,1.315])frame.box(.041,.005,.002,u+.124,y,-.75,M.light);
+    for(let i=-9;i<=9;i++)frame.box(.019,.028,.014,u+i*.04,.047,-.686,edge);
   }
 
-  if (upgraded) {
-    const islandLength = isB ? 1.50 : extended ? 2.115 : 1.35;
+  function refrigeratorBays(frame) {
+    const depth = .73;
+    const jamb = .028;
+    frame.obstacle(bankLength/2,-.376,bankLength,.752);
+    const fridgeCount=withStorage?1:bayCount, fridgeLength=bayWidth*fridgeCount;
+    frame.box(fridgeLength,.330,depth-.022,fridgeLength/2,2.125,-(depth-.022)/2,upper);
+    doors(frame,Array(fridgeCount).fill(bayWidth),1.96,.33,-depth+.011,upper);
+    frame.box(fridgeLength,1.96,.025,fridgeLength/2,.98,-.0125,base);
+    for (let i=0;i<=fridgeCount;i++) {
+      const u = Math.min(fridgeLength-jamb/2,Math.max(jamb/2,i*bayWidth));
+      frame.box(jamb,1.96,depth,u,.98,-depth/2,upper);
+    }
+    for(let i=0;i<fridgeCount;i++)refrigerator(frame,(i+.5)*bayWidth,i===1);
+    if(withStorage)addFridgeStorage(frame,bayWidth,options.storageOpen,{THREE,box,cylinder,mat});
+  }
+
+  function worktopReturn(frame, length, upperLength, widths) {
+    countertopRun(frame,length);
+    splash(frame,length);
+    frame.box(upperLength,.70,.282,upperLength/2,1.94,-.151,upper);
+    doors(frame,widths,1.59,.70,-.303,upper);
+    frame.box(upperLength,.012,.022,upperLength/2,1.581,-.26,M.light);
+    const lowerWidth = length / widths.length;
+    widths.forEach((_,i) => drawer(frame,lowerWidth*(i+.5),lowerWidth,1));
+  }
+
+  if (isB) {
+    refrigeratorBays(cabinetFrame(10.24,6.19));
+    if (upgraded) {
+      worktopReturn(cabinetFrame(10.24+bayWidth,6.19),bayWidth,bayWidth,[bayWidth/2,bayWidth/2]);
+    }
+  } else {
+    const bankStart = 4.495;
+    refrigeratorBays(cabinetFrame(3.59,bankStart,-Math.PI/2));
+    const returnStart = bankStart+bankLength;
+    const length = 7.23-returnStart;
+    const upperLength = 7.575-returnStart;
+    const doorCount = upgraded ? 4 : 2;
+    worktopReturn(cabinetFrame(3.59,returnStart,-Math.PI/2),length,upperLength,
+      Array(doorCount).fill(upperLength/doorCount));
+  }
+
+  if (!accessible && options.island) {
+    const islandLength = isB ? 1.50 : 1.35;
     const island = isB ? cabinetFrame(12.01,2.69,-Math.PI/2)
       : cabinetFrame(5.33,5.90);
     island.obstacle(islandLength/2,-.30,islandLength,.60);
@@ -233,23 +255,12 @@ export function addKitchen({THREE, box, cylinder, sphere, upholstered, mat, M, c
     island.box(islandLength-.043,.103,.48,islandLength/2,.052,-.30,shadow);
     doors(island,[islandLength*.52,islandLength*.48],.103,.727,-.584,base);
     for (const p of [.25,.75]) island.box(islandLength*.5-.009,.724,.025,islandLength*p,.467,-.019,upper);
-    if (extended) {
-      const display = cabinetFrame(7.445,4.53,-Math.PI/2);
-      display.obstacle(.34,-.21,.68,.42);
-      display.box(.68,2.29,.10,.34,1.145,-.041,base);
-      for (const u of [.019,.661]) display.box(.038,2.29,.42,u,1.145,-.21,base);
-      for (const y of [.08,.79,1.12,1.45,1.79,2.27]) display.box(.68,.033,.41,.34,y,-.21,base);
-      display.box(.62,.685,.035,.34,.415,-.413,upper);
-      for (const [u,y] of [[.19,.87],[.40,1.20],[.26,1.54],[.48,1.87]]) {
-        display.cylinder(.052,.040,.125,u,y,-.27,ceramic);
-      }
-    }
   }
 
   const looseStart=furniture.children.length;
-  const tableX = isB ? upgraded ? 11.13 : 11.53 : upgraded ? 5.79 : 5.53;
-  const tableZ = isB ? 4.06 : upgraded ? 4.60 : 5.04;
-  const tableLength = isB ? 1.28 : upgraded ? 1.28 : 1.39;
+  const tableX = isB ? 11.00 : accessible ? 5.53 : 5.79;
+  const tableZ = isB ? 4.06 : accessible ? 5.04 : 4.55;
+  const tableLength = accessible ? 1.39 : 1.28;
   const tableWidth = .77;
   box(tableWidth,.043,tableLength,tableX,.737,tableZ,M.oak);
   box(tableWidth-.115,.086,tableLength-.125,tableX,.674,tableZ,M.oak);

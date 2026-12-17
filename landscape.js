@@ -32,7 +32,7 @@ function coarse(x,z){
 }
 // The local 1.52 m grid is used by both rendering and ray tests.
 // Its outer vertices meet the coarse triangle edges at the original elevation.
-const rx=11,rz=13,step=cell/10,nx=20*rx+1,nz=20*rz+1;
+const rx=14,rz=13,step=cell/10,nx=20*rx+1,nz=20*rz+1;
 const local=new Float32Array(nx*nz);
 let grid,lowerRoad;
 export function configureTerrain(lower){

@@ -45,8 +45,20 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
 
   const {front,back,end,pick,anchors,selectable}=buildBlocks(scene,renderer);
   const distance = 380;
-  const azimuth = -.99;
-  const orbitTarget = new THREE.Vector3(0,30,0);
+  const approach=location.hash;
+  const mobile=innerWidth<791;
+  // [target in metres, azimuth, polar angle, zoom]
+  const views={
+    '#west':[[-26,mobile?39:24,-16],-1.70,1.09,1],
+    '#east':[[72,mobile?37:19,31],1.41,1.09,1],
+    '#north':[[0,mobile?38:22,-62],2.81,1.09,1],
+    '#gate':[[82,-2,120],1.05,1.20,4],
+    '#decks':[[4,5,1],1.1,.37,mobile?2.32:2.07],
+    '#cafe':[[-22,3,17],1.82,.55,4.05],
+    '#north-stair':[[-27,3,-79],2.57,.9,4]
+  };
+  const [target,azimuth,angle,zoom]=views[approach]||[[0,30,0],-.99,.91,1];
+  const orbitTarget=new THREE.Vector3(...target);
   let top = false;
   const projected = new THREE.Vector3();
   let width, height;
@@ -64,14 +76,14 @@ export function createSite(container, {dong, onSelect, onProject, pose} = {}) {
     renderer.setSize(width,height,false);
   }
   function positionCamera() {
-    const polar = top ? .1 : .91;
+    const polar=top ? .1 : angle;
     controls.target.copy(orbitTarget);
     camera.position.set(
       orbitTarget.x + distance*Math.sin(polar)*Math.sin(azimuth),
       orbitTarget.y + distance*Math.cos(polar),
       orbitTarget.z + distance*Math.sin(polar)*Math.cos(azimuth),
     );
-    camera.zoom = 1;
+    camera.zoom=top?1:zoom;
     camera.updateProjectionMatrix();
     controls.update();
   }

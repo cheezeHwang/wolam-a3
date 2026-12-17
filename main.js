@@ -21,10 +21,20 @@ let isTop=false,auto=false,night=false,overview=false,fan=false,furniture=true;
 let interiorFactory, options;
 const tour = setupTourControls({
   onOptions(next) {
+    if(model && view==='inside' && options?.fridgeFinish!==next.fridgeFinish &&
+       Object.keys(next).every(k=>k==='fridgeFinish'||options[k]===next[k])){
+      options=next;
+      model.setFridgeFinish(next.fridgeFinish);
+      if(!overview && room!=='냉장고장')go('냉장고장');
+      else drawMini(room);
+      return;
+    }
     const storageChanged=options?.pantry!==next.pantry;
+    const cabinetChanged=options?.fridgeStorage!==next.fridgeStorage || options?.storageOpen!==next.storageOpen;
     options = next;
     if(view==='plan'){drawPlan();return}
     if(model) {
+      if(cabinetChanged && !overview && (next.fridgeStorage || room==="냉장고장")){rebuildInterior("냉장고장");return}
       const visitStorage=storageChanged&&(room.endsWith('팬트리')||(!overview&&next.pantry!=='basic'));
       rebuildInterior(visitStorage?(next.pantry!=='basic'?'복도 팬트리':'현관 팬트리'):null);
     }
@@ -99,9 +109,9 @@ function field(id,label,values,selected,format,update,formatOption=format){
 }
 let lowerRoad=false;
 function siteNotice(){
-  return dong+'동 지반고 '+groundEL(dong)+'m · '+floor+'층 바닥 약 '+floorEL(dong,floor).toFixed(1)+'m · '+(lowerRoad?'서측 도로 66m 가정':'LH 계획 기준');
+  return dong+'동 지반고 '+groundEL(dong)+'m · '+floor+'층 바닥 약 '+floorEL(dong,floor).toFixed(1)+'m · '+(lowerRoad?'서측 도로 66m 가정':'지형 추정');
 }
-setupSection({selected:()=>dong,apply(lower){
+setupSection({selected:()=>view==='inside'&&!selectedHome()?(type.endsWith('2')?301:306):dong,apply(lower){
   lowerRoad=lower;
   if(view==='home')switchMode('site',model?.getPose());
   else if(view==='inside'&&model){
@@ -262,10 +272,13 @@ function overviewUI(value){
   overview=value;setTool('overview',overview?'footprints':'box',overview,overview?'실내로 돌아가기':'세대 전체 보기');
   document.querySelector('.tour-note').textContent=value?'드래그로 회전 · 바닥을 눌러 실내로 이동':'드래그로 시선 회전 · 바닥을 누르거나 방향키로 이동';
 }
+function drawMini(name){
+  $('minimap').innerHTML=planSVG(type,name==='냉장고장'?'주방':name,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+}
 function activeRoom(name){
   room=name;
   if(overview)overviewUI(false);
-  $('minimap').innerHTML=planSVG(type,name,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+  drawMini(name);
   all('[data-place]').forEach(el=>{
     const active=el.dataset.place===name;toggle(el,active);
     if(active)el.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -366,3 +379,21 @@ async function toggleFullscreen(){
 }
 document.addEventListener('fullscreenchange',fullUI);
 clicked('full',toggleFullscreen);
+
+// Shareable initial views for the three approaches and the kitchen comparison.
+if(['#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))switchMode('site');
+if(['#kitchen','#storage','#fridge'].includes(location.hash)){
+  navigate('plan');
+  if(type!=='55A-H')$('planKitchenOption').value='basic';
+  $('planKitchenOption').dispatchEvent(new Event('change'));
+  if(location.hash==='#storage' && type!=='55A-H'){
+    $('planFridgeStorage').click();
+  }
+  if(location.hash!=='#kitchen'){
+    navigate('inside','냉장고장');
+  }
+}
+// Keep the narrow portrait view clear after rotating a device or resizing a preview.
+matchMedia('(max-width:790px)').addEventListener('change',e=>{
+  if(e.matches && view==='inside')$('mini').classList.add('closed');
+});
