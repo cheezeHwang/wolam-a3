@@ -1,5 +1,6 @@
 /* Lucide icons, ISC License, see assets/lucide-LICENSE.txt */
 const paths={
+  gauge: '<path d="m12 14 4-4M4.9 19a9 9 0 1 1 14.2 0"/><path d="M7 17h10"/><circle cx="12" cy="14" r="1"/>',
   drone:'<circle cx="5.6" cy="5.6" r="3.4"/><circle cx="18.4" cy="5.6" r="3.4"/><circle cx="5.6" cy="18.4" r="3.4"/><circle cx="18.4" cy="18.4" r="3.4"/><path d="m6 6 12 12M6 18 18 6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.6" fill="currentColor"/>',
   rise:'<path d="m5 12 7-7 7 7m-7-7v14"/>',
   bearing:'<path d="m12 2 8 19-8-4-8 4z" fill="currentColor"/>',

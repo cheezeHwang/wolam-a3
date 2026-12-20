@@ -1,4 +1,5 @@
 import {pantryLayout} from './pantry.js';
+import {photoWindow} from './outlook-window.js';
 // Metres. Origin is the left end of the front datum. Depth increases towards the kitchen.
 // Unit sheets 9/57/84/132/176 and the corresponding room elevations (July 2023).
 export function buildUnit(c) {
@@ -10,7 +11,8 @@ export function buildUnit(c) {
      :{x0:11.11,x1:12.61,z0:3.55,z1:5.65,door:3.95+Number(H)*.10,doorSide:'left',doorWidth,level},
     {x0:B?1.74:1.79,x1:B?3.34:3.39,z0:B?4.61:4.42,z1:B?6.11:5.92,door:H?4.92:B?2.14:2.19,doorSide:H?'left':'front',doorWidth,level}
   ];
-  const footprint=[],windows=[];
+  const footprint=[],windows=[],apertures=[];
+  const detail=c.photo?photoWindow(c):null;
   const slab=(x0,x1,z0,z1,y=0,material=M.floor)=>{
     const w=x1-x0,d=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2;
     const f=box(w,.115,d,x,y-.0575,z,material,shell,false);
@@ -63,24 +65,30 @@ export function buildUnit(c) {
     solid(last,b);
   };
   const across=(...args)=>partition(false,...args), along=(x,a,b,...args)=>partition(true,a,b,x,...args);
-  const glazing=(v,a,b,f,t,low,high,front=false)=>{
+  const glazing=(v,a,b,f,t,low,high,role='balcony',pane=role)=>{
     const center=(a+b)/2,len=b-a;
-    if(front)windows.push({a,b,low,high});
+    if(role==='front')windows.push({a,b,low,high});
+    const opening={v,a,b,f,t,low,high,role,pane};
+    apertures.push(opening);
     rail(v,a,b,f,t,-.09,low,M.walls);
     if(high<2.30)rail(v,a,b,f,t,high,2.3,M.walls);
-    rail(v,a,b,f,.014,low,high,M.glass,false);
-    for(const x of [a,center,b])rail(v,x-.027,x+.027,f,.10,low,high,M.white);
-    for(const y of [low,high])rail(v,a,b,f,.115,y-.023,y+.023,M.white);
-    if(low<.4)rail(v,a,b,f,.075,.855,.895,M.white);
+    if(detail)detail(opening,rail);
+    else{
+      rail(v,a,b,f,.014,low,high,M.glass,false);
+      for(const x of [a,center,b])rail(v,x-.027,x+.027,f,.10,low,high,M.white);
+      for(const y of [low,high])rail(v,a,b,f,.115,y-.023,y+.023,M.white);
+      if(low<.4)rail(v,a,b,f,.075,.855,.895,M.white);
+    }
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
   const openings=B?[[.80,3.20],[4.20,5.70,1],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
     [[.90,3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]];
+  const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
   const frontT=(B?.435:.465)-(variant?.05:0);
   let prev=0;
-  for(const [a,b,low=.06,high=2.26] of openings){
+  for(const [i,[a,b,low=.06,high=2.26]] of openings.entries()){
     rect(prev,a,0,frontT);
-    glazing(false,a,b,frontT/2,frontT,low,low===1?2.2:high,true);prev=b;
+    glazing(false,a,b,frontT/2,frontT,low,low===1?2.2:high,'front',frontPanes[i]);prev=b;
   }
   rect(prev,width,0,frontT);
   rect(0,.10,0,B?6.31:8.14);
@@ -120,12 +128,12 @@ export function buildUnit(c) {
     rect(13.59,14.45,1.72,2.48);
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
     rect(14.45,width,0,3.76);
-    glazing(true,3.76,4.96,14.58,.26,1.08,1.48);
+    glazing(true,3.76,4.96,14.58,.26,1.08,1.48,'kitchen');
     rect(14.45,width,4.96,5.77);
     rect(12.61,12.8,5.42,depth);
     across(12.8,14.45,5.445,.16,[[13.20,.8,2.1]]);
     rect(14.45,width,6.77,depth);
-    glazing(true,5.77,6.77,14.58,.26,.08,2.26);
+    glazing(true,5.77,6.77,14.58,.26,.08,2.26,'utility');
     rect(12.8,14.45,depth-.25,depth);
     rect(pantry.face,pantry.right,pantry.hall,pantry.front);
   }else{
@@ -139,9 +147,9 @@ export function buildUnit(c) {
     rect(2.67,3.61,6.50,7.89);
     across(.10,2.75,6.50,.20,[[1.26,.8,2.1]]);
     rect(0,.8,7.89,8.14);
-    glazing(false,.8,1.8,8.015,.25,.09,2.25);
+    glazing(false,.8,1.8,8.015,.25,.09,2.25,'utility');
     rect(1.8,4.25,7.89,8.14);
-    glazing(false,4.25,5.45,8.015,.25,1.055,1.555);
+    glazing(false,4.25,5.45,8.015,.25,1.055,1.555,'kitchen');
     rect(5.45,7.37,7.89,8.14);
     glazing(false,7.37,8.17,8.015,.25,1.08,2.08);
     rect(8.17,9.19,7.89,8.14);
@@ -176,5 +184,5 @@ export function buildUnit(c) {
     cap(tx-tw/2,tx+tw/2,0,tz-td/2);cap(tx-tw/2,tx+tw/2,tz+td/2,depth);
     cap(tx-tw/2,tx+tw/2,tz-td/2,tz+td/2,2.4);
   }
-  return {width,depth,frontT,footprint:footprintRects,baths,windows,pantry,tx,tz,tw,td};
+  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td};
 }

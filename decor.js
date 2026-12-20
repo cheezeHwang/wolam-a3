@@ -1,5 +1,7 @@
 import {addLiving,addLivingMediaWall,addLivingCeiling} from './living.js';
 import {addBedrooms,fitStorage} from './bedrooms.js';
+import {addPhotoBedrooms} from './bedroom-photo.js';
+import {addPhotoStorage} from './bedroom-storage.js';
 
 // Place the two display furniture sets within the clear wall faces from each elevation.
 // The architectural envelope, window openings and built-ins use the drawing coordinates directly.
@@ -44,10 +46,18 @@ export function displayFurniture(c,obstacles,fittings){
   const master=bounds(-5.595,cuts[0]-.075,.11,3.40,3.27);
   const study=B?bounds(-2.655,-.495,3.60,6.30,3.31):bounds(.835,3.015,7.40,9.80,3.39);
   const nursery=B?bounds(-.345,1.505,6.42,8.52,3.31):bounds(3.165,5.595,9.92,12.61,3.39);
-  fit(addLiving,()=>lounge);
+  if(c.photo) addLiving(c);
+  else fit(addLiving,()=>lounge);
   addLivingMediaWall(c);
-  fit(addBedrooms,x=>x<cuts[0]?master:x<cuts[B?1:2]?study:nursery);
-  const start=furniture.children.length;
-  fitStorage(c);if(furniture.children.length>start)fittings.add(...furniture.children.slice(start));
+  if(c.photo){
+    const photo={...c,fittings};
+    addPhotoBedrooms(photo);
+    addPhotoStorage(photo);
+  }else{
+    fit(addBedrooms,x=>x<cuts[0]?master:x<cuts[B?1:2]?study:nursery);
+    const start=furniture.children.length;
+    fitStorage(c);
+    if(furniture.children.length>start)fittings.add(...furniture.children.slice(start));
+  }
   return addLivingCeiling(c);
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mapPoint,walks} from './circulation.js';
 import {wx,wz} from './levels.js';
 import {grade} from './landscape.js';
+import {crosswalks,crossingPosition} from './traffic-signals.js';
 
 const pavingHeight=.045;
 const up=new THREE.Vector3(0,1,0);
@@ -12,7 +13,8 @@ const tau=2*Math.PI;
 const routes=[
   [0,26,48,2],[0,68,98,1],[1,16,28,1],[3,5,27,2],[5,2,12,1],
   [10,11,27,2],[11,15,40,1],[12,6,34,2],[17,21,31,1],
-  [21,8,24,2],[22,3,15,1],[23,6,13,1]
+  [21,8,24,2],[22,3,15,1],[23,6,13,1],
+  [4,5,16,2],[9,11,31,2],[13,5,24,1],[15,2,9,1],[16,6,24,2],[18,4,16,1]
 ];
 const shirts=[0xa34d40,0x355e79,0xe3cab2,0x487265,0x9a7841,0x765870,0x51688c,0xaa6651];
 const trousers=[0x293749,0x625347,0x414541,0x545e6b];
@@ -71,9 +73,12 @@ export function addPedestrians(scene){
       gait:routeIndex*1.9+companion*2.4
     }));
   });
-  const partsPerPerson=21;
+  for(const crossing of crosswalks)for(let index=0;index<4;index++){
+    people.push({crossing,index});
+  }
+  const partsPerPerson=22;
   const parts=new THREE.InstancedMesh(
-    new THREE.SphereGeometry(.5,10,8),
+    new THREE.SphereGeometry(.5,8,6),
     new THREE.MeshStandardMaterial({roughness:.91}),
     people.length*partsPerPerson
   );
@@ -101,7 +106,8 @@ export function addPedestrians(scene){
     const pant=trousers[(i*3+Math.floor(i/4))%trousers.length];
     const hair=hairs[(i+Math.floor(i/3))%hairs.length],shoe=i%4===0?0xded9ca:0x343431;
     const colors=[pant,shirt,shirt,skin,skin,hair,skin,
-      pant,pant,shoe,shirt,skin,skin,skin,pant,pant,shoe,shirt,skin,skin,skin];
+      pant,pant,shoe,shirt,skin,skin,skin,pant,pant,shoe,shirt,skin,skin,skin,
+      i%2?0x403b4a:0x996144];
     colors.forEach((color,j)=>parts.setColorAt(i*partsPerPerson+j,tint.setHex(color)));
   });
 
@@ -121,30 +127,36 @@ export function addPedestrians(scene){
     parts.setMatrixAt(partIndex++,matrix);
   }
 
+  function walkPosition(person,elapsedSeconds){
+    const {path,start,end,speed,offset,lane,gait}=person;
+    const walkTime=(end-start)/speed;
+    const turnTime=.88, period=2*(walkTime+turnTime);
+    const elapsed=elapsedSeconds+offset;
+    const time=THREE.MathUtils.euclideanModulo(elapsed,period);
+    const returning=time>=walkTime+turnTime;
+    const legTime=returning?time-walkTime-turnTime:time;
+    const progress=Math.min(legTime,walkTime);
+    const distance=returning?end-progress*speed:start+progress*speed;
+    const turn=THREE.MathUtils.smoothstep((legTime-walkTime)/turnTime,0,1);
+    const effort=THREE.MathUtils.smoothstep(Math.min(legTime,walkTime-legTime),0,.36);
+    const length=path.getLength();
+    const point=path.getPoint(distance/length);
+    const before=path.getPoint((distance-.27)/length);
+    const after=path.getPoint((distance+.27)/length);
+    const heading=Math.atan2(after.x-before.x,after.y-before.y);
+    const x=point.x+lane*Math.cos(heading),z=point.y-lane*Math.sin(heading);
+    return {x,z,yaw:heading+(Number(returning)+turn)*Math.PI,effort,travel:elapsed*speed+gait};
+  }
+
   function update(elapsedSeconds){
     partIndex=0;
     for(const [i,person] of people.entries()){
-      const {path,start,end,speed,offset,lane,gait}=person;
-      const walkTime=(end-start)/speed;
-      const turnTime=.88, period=2*(walkTime+turnTime);
-      const elapsed=elapsedSeconds+offset;
-      const time=THREE.MathUtils.euclideanModulo(elapsed,period);
-      const returning=time>=walkTime+turnTime;
-      const legTime=returning?time-walkTime-turnTime:time;
-      const progress=Math.min(legTime,walkTime);
-      const distance=returning?end-progress*speed:start+progress*speed;
-      const turn=THREE.MathUtils.smoothstep((legTime-walkTime)/turnTime,0,1);
-      const effort=THREE.MathUtils.smoothstep(Math.min(legTime,walkTime-legTime),0,.36);
-      const length=path.getLength();
-      const point=path.getPoint(distance/length);
-      const before=path.getPoint((distance-.27)/length);
-      const after=path.getPoint((distance+.27)/length);
-      const heading=Math.atan2(after.x-before.x,after.y-before.y);
-      const x=point.x+lane*Math.cos(heading),z=point.y-lane*Math.sin(heading);
+      const {x,z,yaw,effort,travel}=person.crossing
+        ?crossingPosition(person.crossing,person.index,elapsedSeconds)
+        :walkPosition(person,elapsedSeconds);
       const ground=grade(x,z)+pavingHeight;
-      const yaw=heading+(Number(returning)+turn)*Math.PI;
       const heightScale=.88+(i*7%11)*.019;
-      const phase=elapsed*(speed/.63)*.5+gait;
+      const phase=travel/1.26;
       const bob=.024*effort*(.5+.5*Math.cos(phase*tau*2));
       position.set(x,ground,z);scale.setScalar(heightScale);
       rotation.setFromAxisAngle(up,yaw);
@@ -181,6 +193,8 @@ export function addPedestrians(scene){
         limb(armX,elbowY,elbowZ,handY,handZ,.080);
         ellipsoid(armX,handY-.017,handZ,.080,.112,.076);
       }
+      const bag=i%4===1?.69:i%7===2?.93:0;
+      ellipsoid(0,1.168+bob,-.136,bag*.28,bag*.35,bag*.20);
       direction.set(
         grade(x-.18,z)-grade(x+.18,z),
         .36,

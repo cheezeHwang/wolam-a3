@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mapPoint,drawingPoint,pads,walks,lowPaths,highPaths,clearStrips,shelters,recycling,playgrounds,courts} from './circulation.js';
 import {axis,wx,wz,datum} from './levels.js';
-import {grade,gridStep} from './landscape.js';
+import {grade,gridStep,terrainMode} from './landscape.js';
 
 const radians=Math.PI/180, m=.376, left=150, top=65, width=512,height=640;
 const lanes=[...highPaths,...lowPaths];
@@ -68,27 +68,43 @@ function paving(){
   const mask=document.createElement('canvas');mask.width=width;mask.height=height;
   const ctx=mask.getContext('2d');ctx.drawImage(canvas,0,0,width,height);
   const alpha=ctx.getImageData(0,0,width,height).data;
-  return {canvas,occupied:(u,v)=>alpha[4*((Math.round(v)-top)*width+Math.round(u)-left)+3]>25};
+  const maskData=new Uint8Array(width*height);
+  for(let i=0;i<maskData.length;i++)maskData[i]=alpha[4*i+3]>25;
+  return {canvas,occupied:(u,v)=>maskData[(Math.round(v)-top)*width+Math.round(u)-left]};
 }
-let artwork;
+let artwork,surface;
 function addSurface(scene){
   artwork??=paving();
   const tex=new THREE.CanvasTexture(artwork.canvas);
   tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
   // Match the terrain triangle diagonals, including the split-level courts.
-  const geo=new THREE.BufferGeometry(),pos=[],uv=[],idx=[];
-  const count=132;
-  for(let j=-125;j<=102;j++)for(let i=-count/2;i<=count/2;i++){
-    const x=i*gridStep,z=j*gridStep;
-    const [u,v]=drawingPoint(x/axis+372,z/axis+550);
-    const k=pos.length/3;
-    pos.push(x,grade(x,z)+.045,z);
-    uv.push((u-left)/width,1-(v-top)/height);
-    if(j<102&&i<count/2)idx.push(k,k+count+1,k+1,k+1,k+count+1,k+count+2);
+  const geo=new THREE.BufferGeometry(),mode=terrainMode();
+  if(!surface||surface.mode!==mode){
+    const count=132,rows=228,stride=count+1;
+    const pos=new Float32Array(3*rows*stride),uv=new Float32Array(2*rows*stride);
+    const idx=new Uint16Array(6*count*(rows-1));
+    let e=0;
+    for(let j=0;j<rows;j++)for(let i=0;i<stride;i++){
+      const x=(i-count/2)*gridStep,z=(j-125)*gridStep,k=j*stride+i;
+      const [u,v]=drawingPoint(x/axis+372,z/axis+550);
+      pos[k*3]=x;pos[k*3+1]=grade(x,z)+.045;pos[k*3+2]=z;
+      uv[k*2]=(u-left)/width;uv[k*2+1]=1-(v-top)/height;
+      if(j<rows-1&&i<count){
+        idx[e++]=k;idx[e++]=k+stride;idx[e++]=k+1;
+        idx[e++]=k+1;idx[e++]=k+stride;idx[e++]=k+stride+1;
+      }
+    }
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setIndex(new THREE.BufferAttribute(idx,1));
+    geo.computeVertexNormals();geo.computeBoundingSphere();
+    surface={mode,pos,uv,idx,normals:geo.attributes.normal.array,sphere:geo.boundingSphere};
+  }else{
+    geo.setAttribute('position',new THREE.BufferAttribute(surface.pos,3));
+    geo.setAttribute('normal',new THREE.BufferAttribute(surface.normals,3));
+    geo.setIndex(new THREE.BufferAttribute(surface.idx,1));
+    geo.boundingSphere=surface.sphere;
   }
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);geo.computeVertexNormals();
+  geo.setAttribute('uv',new THREE.BufferAttribute(surface.uv,2));
   const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,alphaTest:.45,roughness:1}));
   mesh.receiveShadow=true;scene.add(mesh);
   // Share a high-resolution stencil rather than rasterizing lettering per bay.
@@ -122,12 +138,16 @@ export function addGarden({scene,local,paint,white,steel,roof,timber,trim,plan,t
     shed(trim,0,1,0,4.32,2,3.47);shed(green,0,2.12,0,4.68,.26,3.86);
     for(let j=-1;j<=1;j++)shed(j===0?metal:roof,1.33*j,.83,1.78,1.2,1.65,.14);
   }
+  if(!trees)return;
   // Reserve planted areas beside rather than on fire lanes and safety pads.
   const bounds=[[176,87],[201,39],[286,85],[326,123],[395,189],[525,224],[644,250],[629,633],[603,680],[517,689],[427,607],[391,536],[325,469],[310,429],[241,465],[231,376],[194,365],[184,323],[205,232],[170,209]];
   const footprints=Object.values(plan).flat();
   let seed=845;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const planted=[];
+  const planted=new Map();
+  // Any two accepted crowns can conflict only in the same or a touching cell.
+  const cell=10;
+  const cellKey=(u,v)=>u+':'+v;
   function available(u,v,size){
     if(!bounds.reduce((inside,[a,b],i)=>{
       const [c,d]=bounds[(i+1)%bounds.length];
@@ -150,12 +170,19 @@ export function addGarden({scene,local,paint,white,steel,roof,timber,trim,plan,t
     if(Math.abs(grade(wx(x)+1,wz(z))-grade(wx(x)-1,wz(z)))>.65)return false;
     const r=Math.ceil(1.2*size);
     for(let i=-r;i<=r;i+=r)for(let j=-r;j<=r;j+=r)if(artwork.occupied(u+i,v+j))return false;
-    return !planted.some(([a,b,k])=>(u-a)**2+(v-b)**2<((size+k)*1.06)**2);
+    const i=Math.floor(u/cell),j=Math.floor(v/cell);
+    for(let b=j-1;b<=j+1;b++)for(let a=i-1;a<=i+1;a++){
+      const near=planted.get(cellKey(a,b));
+      if(near?.some(([x,y,k])=>(u-x)**2+(v-y)**2<((size+k)*1.06)**2))return false;
+    }
+    return true;
   }
   function plant(u,v,size){
     if(!available(u,v,size))return;
     const [x,z]=mapPoint(u,v);
-    planted.push([u,v,size]);trees.push([wx(x),wz(z),size,random()]);
+    const key=cellKey(Math.floor(u/cell),Math.floor(v/cell));
+    if(!planted.has(key))planted.set(key,[]);
+    planted.get(key).push([u,v,size]);trees.push([wx(x),wz(z),size,random()]);
   }
   for(const [u,v,du,dv,n] of [[205,83,12,-1,7],[285,102,9,8,8],[437,212,12,2,14],[540,266,11,1,7],[617,302,0,12,29],[246,300,8,-1,10],[265,188,-2,9,8],[498,367,9,7,10],[518,517,10,-1,9],[482,598,8,8,9]]){
     for(let i=0;i<n;i++)plant(u+i*du,v+i*dv,2.8+random()*1.1);

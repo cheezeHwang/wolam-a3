@@ -8,8 +8,8 @@ export function setupPhoto(container,picture,project) {
   function draw(){
     const w=container.clientWidth,h=container.clientHeight;
     if(!w||!h)return;
-    narrow=w/h<1.38;
-    const source=narrow?'assets/portrait.webp':'assets/aerial.webp';
+    narrow=wolamBoot.portrait(w,h);
+    const source=narrow?picture.dataset.portrait:picture.dataset.landscape;
     if(picture.getAttribute('src')!==source)picture.src=source;
     baseWidth=narrow?Math.max(w,Math.min(w*1.105,h/1.5)):Math.max(w,h*2);
     baseHeight=narrow?baseWidth*1.5:baseWidth/2;
@@ -18,6 +18,7 @@ export function setupPhoto(container,picture,project) {
     const top=h>height?(h-height)/2:limit(centered+dy,h-height,0),left=limit((w-width)/2+dx,w-width,0);
     dx=left-(w-width)/2;dy=top-centered;
     Object.assign(picture.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+    picture.dataset.positioned='';
     const data=narrow?portrait:landscape;
     project(Object.entries(data).map(([dong,[x,y]])=>({
       dong:Number(dong),x:left+width*x/(narrow?540:1300),y:top+height*y/(narrow?810:650)
@@ -47,6 +48,5 @@ export function setupPhoto(container,picture,project) {
   container.addEventListener('lostpointercapture',e=>points.delete(e.pointerId));
   container.addEventListener('dblclick',()=>scale>1?reset():zoom(1.6));
   new ResizeObserver(reset).observe(container);
-  draw();
   return {zoom,reset,draw};
 }

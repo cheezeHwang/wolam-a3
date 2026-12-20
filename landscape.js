@@ -1,8 +1,9 @@
-import {mapTerrain} from './district.js';
+import {mapTerrain,terrainUV} from './district.js';
 import {regionalGrade,reserved} from './district-plan.js';
-import {datum,gradedY} from './levels.js';
+import {axis,datum,gradedY,northZ,roadX,wx,wz} from './levels.js';
 import * as THREE from 'three';
 import {terrainSize as N,cell,elevations} from './elevation.js';
+import {collectInstances,addInstanceTiles} from './spatial-instances.js';
 
 // East = +X, south = +Z. The A3 plan centre is approximately 37.30966, 126.95933.
 // Registration uses the north–south road, the park between A3/B2 and the east intersection.
@@ -37,17 +38,44 @@ function coarse(x,z){
 const rx=14,rz=13,southCells=30,step=cell/10,nx=20*rx+1,nz=10*(rz+southCells)+1;
 export const gridStep=step;
 const local=new Float32Array(nx*nz);
-let grid,lowerRoad;
+let grid,scenery,lowerRoad,lakePaint;
+const northwestX=wx(6),northwestZ=wz(45);
+function northwesternRoadbed(x,z,base,lower){
+  const {smoothstep,lerp}=THREE.MathUtils;
+  const reach=(1-smoothstep(Math.abs(x-northwestX),30,44))*
+    (1-smoothstep(Math.abs(z-northwestZ),27,36));
+  if(reach===0)return base;
+  // Keep each road's longitudinal levels. Across the crossing, use the
+  // centreline elevation through the carriageway and blend into the banks.
+  const westX=wx(roadX(z/axis+550));
+  const westDistance=Math.abs(x-westX);
+  const northZAtX=wz(northZ(x/axis+372));
+  const northX=x+(z-northZAtX)*.45/(1+.45**2);
+  const northZAtProjection=wz(northZ(northX/axis+372));
+  const northDistance=Math.hypot(x-northX,z-northZAtProjection);
+  const west=1-smoothstep(westDistance,12.8,25);
+  const north=1-smoothstep(northDistance,11.3,23.5);
+  if(!west&&!north)return base;
+  const westLevel=west?gradedY(westX,z,coarse(westX,z),lower):0;
+  const northLevel=north?gradedY(northX,northZAtProjection,coarse(northX,northZAtProjection),lower):0;
+  // Prefer the closest centreline where the two road corridors overlap.
+  const westShare=west/(.6+westDistance**2),northShare=north/(.6+northDistance**2);
+  const centre=(westShare*westLevel+northShare*northLevel)/(westShare+northShare);
+  return lerp(base,centre,reach*Math.max(west,north));
+}
+
 export function configureTerrain(lower){
   if(lowerRoad===lower)return;
   lowerRoad=lower;
-  grid=undefined;
+  grid=scenery=undefined;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=(i-rx*10)*step,z=(j-rz*10)*step;
-    local[j*nx+i]=gradedY(x,z,coarse(x,z),lower);
+    const base=gradedY(x,z,coarse(x,z),lower);
+    local[j*nx+i]=northwesternRoadbed(x,z,base,lower);
   }
 }
 configureTerrain(false);
+export const terrainMode=()=>lowerRoad;
 export function grade(x,z){
   if(Math.abs(x)>=rx*cell||z<=-rz*cell||z>=southCells*cell)return coarse(x,z);
   const i=Math.min(nx-1.000001,x/step+rx*10),j=Math.min(nz-1.000001,z/step+rz*10);
@@ -60,45 +88,106 @@ for(let z=-445;z<=975;z+=40)for(let x=-1440;x<=-710;x+=42){
   if(inLake(x,z)&&grade(x,z)<waterY-1)waterPoints.push([x,z]);
 }
 
-// Shared geometry data is immutable. Each renderer owns its buffer objects.
-
+// Preserve the shared normals across tile edges. The tiles can then use
+// smaller indices and be culled independently in the camera and shadow passes.
 function makeGrid(){
-  const positions=[],colors=[],indices=[];
+  const positions=new Float32Array((N*N+nx*nz)*3),colors=new Float32Array(positions.length);
+  const coarseFaces=(N-1)**2-2*rx*(rz+southCells);
+  const indices=new Uint32Array(6*(coarseFaces+(nx-1)*(nz-1)));
   const color=new THREE.Color();
+  let index=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
     const k=i+j*N,x=(i-half)*cell,z=(j-half)*cell,h=terrain[k];
-    positions.push(x,h,z);
+    positions[3*k]=x;positions[3*k+1]=h;positions[3*k+2]=z;
     const noise=Math.sin(91.4*i+47.8*j)*.04+Math.sin(i*1.8-j*.24)*.043;
     color.set(h<=waterY-1?0x478285:h>2?0x54714b:h>-12?0x748753:0x8b965f);
     color.multiplyScalar(1+noise+.10*Math.cos(i*.4)*Math.sin(j*.31));
-    colors.push(color.r,color.g,color.b);
-    if(i>=half-rx&&i<half+rx&&j>=half-rz&&j<half+southCells)continue;
-    if(i<N-1&&j<N-1)indices.push(k,k+N,k+1,k+1,k+N,k+N+1);
+    color.toArray(colors,3*k);
+    if(i<N-1&&j<N-1&&!localCell(i,j))face(indices,k,N);
   }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const k=j*nx+i,x=(i-rx*10)*step,z=(j-rz*10)*step,h=local[k];
-    positions.push(x,h,z);
+    const a=N*N+k;
+    positions[3*a]=x;positions[3*a+1]=h;positions[3*a+2]=z;
     const slope=Math.abs(h-local[k-(i?1:0)])/step;
     color.set(slope>.24?0x597442:h>4.1?0x6a8449:0x7f9353);
     color.multiplyScalar(.96+.038*Math.sin(i*79.2+j*12.48)+.055*Math.cos(i*.2)*Math.sin(j*.29));
-    colors.push(color.r,color.g,color.b);
-    const a=N*N+k;
-    if(i<nx-1&&j<nz-1)indices.push(a,a+nx,a+1,a+1,a+nx,a+nx+1);
+    color.toArray(colors,3*a);
+    if(i<nx-1&&j<nz-1)face(indices,a,nx);
   }
-  return [new Float32Array(positions),new Float32Array(colors),new Uint32Array(indices)];
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geo.setIndex(new THREE.BufferAttribute(indices,1));
+  geo.computeVertexNormals();
+  const normals=geo.attributes.normal.array;
+  const tiles=[];
+  tileGrid(N,N,0,62,true);
+  tileGrid(nx,nz,N*N,70,false);
+  return tiles;
+
+  function localCell(i,j){return i>=half-rx&&i<half+rx&&j>=half-rz&&j<half+southCells}
+  function face(target,k,width){
+    target[index++]=k;target[index++]=k+width;target[index++]=k+1;
+    target[index++]=k+1;target[index++]=k+width;target[index++]=k+width+1;
+  }
+  function tileGrid(width,height,offset,step,coarse){
+    for(let z=0;z<height-1;z+=step)for(let x=0;x<width-1;x+=step){
+      const w=Math.min(step,width-x-1),d=Math.min(step,height-z-1),stride=w+1;
+      const tilePositions=new Float32Array(3*stride*(d+1));
+      const tileColors=new Float32Array(tilePositions.length),tileNormals=new Float32Array(tilePositions.length);
+      const tileFaces=coarse?w*d-
+        Math.max(0,Math.min(x+w,half+rx)-Math.max(x,half-rx))*
+        Math.max(0,Math.min(z+d,half+southCells)-Math.max(z,half-rz)):w*d;
+      const tileIndices=new Uint16Array(tileFaces*6);
+      index=0;
+      for(let j=0;j<=d;j++){
+        const start=3*(offset+x+(z+j)*width),end=start+3*stride,row=3*j*stride;
+        tilePositions.set(positions.subarray(start,end),row);
+        tileColors.set(colors.subarray(start,end),row);
+        tileNormals.set(normals.subarray(start,end),row);
+        if(j===d)break;
+        for(let i=0;i<w;i++)if(!coarse||!localCell(x+i,z+j))face(tileIndices,j*stride+i,stride);
+      }
+      const tileBounds=new THREE.BufferGeometry();
+      tileBounds.setAttribute('position',new THREE.BufferAttribute(tilePositions,3));
+      tileBounds.computeBoundingSphere();
+      tiles.push({position:tilePositions,color:tileColors,normal:tileNormals,uv:terrainUV(tilePositions),
+        indices:tileIndices,sphere:tileBounds.boundingSphere});
+    }
+  }
 }
 export function addLandscape(group){
-  const [xyz,rgb,tris]=grid??=makeGrid();
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(xyz,3));
-  geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));
-  geo.setIndex(new THREE.BufferAttribute(tris,1));
-  geo.computeVertexNormals();
-  const ground=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));
-  mapTerrain(geo,ground.material);
-  ground.receiveShadow=true;group.add(ground);
+  const groundMaterial=new THREE.MeshLambertMaterial({vertexColors:true});
+  mapTerrain(groundMaterial);
+  for(const {position,color,normal,uv,indices,sphere} of grid??=makeGrid()){
+    const geo=new THREE.BufferGeometry();
+    // Give each scene its own GPU resources while sharing the immutable values.
+    geo.setAttribute('position',new THREE.BufferAttribute(position,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(color,3));
+    geo.setAttribute('normal',new THREE.BufferAttribute(normal,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    geo.setIndex(new THREE.BufferAttribute(indices,1));
+    geo.boundingSphere=sphere;
+    const ground=new THREE.Mesh(geo,groundMaterial);
+    ground.receiveShadow=true;group.add(ground);
+  }
   const lakeGeo=new THREE.ShapeGeometry(new THREE.Shape(shore.map(([x,z])=>new THREE.Vector2(x,-z))));
   lakeGeo.rotateX(-Math.PI/2);
+  lakePaint??=paintLake();
+  const tex=new THREE.CanvasTexture(lakePaint.canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1/600,1/910);
+  const lake=new THREE.Mesh(lakeGeo,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));
+  lake.position.y=waterY;group.add(lake);
+
+  const trees=new THREE.IcosahedronGeometry(1,0),clusters=new THREE.IcosahedronGeometry(1,1),roofs=new THREE.BoxGeometry();
+  scenery??=landscapeInstances(trees,clusters,roofs,lakePaint.seed);
+  const material=new THREE.MeshLambertMaterial();
+  addInstanceTiles(group,trees,material,scenery.trees);
+  addInstanceTiles(group,clusters,material,scenery.clusters);
+  addInstanceTiles(group,roofs,material,scenery.roofs);
+}
+
+function paintLake(){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
   const c=canvas.getContext('2d');
   const gradient=c.createLinearGradient(0,0,0,512);
@@ -110,14 +199,17 @@ export function addLandscape(group){
     c.fillStyle=i%2?'#eaffff':'#295f77';c.globalAlpha=random()*.23;
     c.fillRect(random()*512,random()*512,.4+random()*1.6,2+random()*17);
   }
-  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1/600,1/910);
-  const lake=new THREE.Mesh(lakeGeo,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));
-  lake.position.y=waterY;group.add(lake);
+  return {canvas,seed};
+}
+
+function landscapeInstances(treeGeometry,clusterGeometry,roofGeometry,seed){
+  const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
   // Distant tree crowns follow the topography instead of forming a wall at a fixed distance.
-  const trees=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial(),12500);
+  const trees=collectInstances(450,12500,true);
   // Break up nearby crowns into clusters. Distant stands use one small mesh per tree.
-  const clusters=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),5400);
+  const clusters=collectInstances(185,5400,true);
+  const treeColors=[0x4a7042,0x69874d,0x51734a,0x3e6442,0x648146];
+  const clusterColors=[0x3c6338,0x59703e,0x4d7242,0x3c6343,0x547444];
   let nearCount=0;
   const t=new THREE.Object3D(),col=new THREE.Color();
   let count=0;
@@ -136,19 +228,19 @@ export function addLandscape(group){
         t.position.set(x+s*.39*Math.sin(a),h+s*(j?.65:.83),z+s*.39*Math.cos(a));
         t.scale.set(s*.68,s*(j?.72:.86),s*.62);
         t.rotation.y=a;t.updateMatrix();
-        clusters.setMatrixAt(nearCount,t.matrix);
-        clusters.setColorAt(nearCount++,col.set([0x3c6338,0x59703e,0x4d7242,0x3c6343,0x547444][i%5]).multiplyScalar(j?.81:1.06));
+        clusters.add(t.matrix,col.set(clusterColors[i%5]).multiplyScalar(j?.81:1.06));
+        nearCount++;
       }
       continue;
     }
     t.position.set(x,h+s*.52,z);t.scale.set(s*1.12,s,s*1.2);
     t.rotation.y=random()*6;t.updateMatrix();
-    trees.setMatrixAt(count,t.matrix);
-    trees.setColorAt(count++,col.set([0x4a7042,0x69874d,0x51734a,0x3e6442,0x648146][i%5]).multiplyScalar(.8+random()*.3));
+    trees.add(t.matrix,col.set(treeColors[i%5]).multiplyScalar(.8+random()*.3));
+    count++;
   }
-  trees.count=count;clusters.count=nearCount;group.add(trees,clusters);
   // Abstract low-rise context east of the rail line and on the far shore.
-  const roofs=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshLambertMaterial(),380);
+  const roofs=collectInstances(450,380,true);
+  const roofColors=[0xcac9bd,0xb6b3a9,0xaca99d,0xc2c6bf];
   count=0;
   for(let i=0;i<1800&&count<380;i++){
     const x=random()*2900-1800,z=random()*3200-1600,h=grade(x,z);
@@ -156,7 +248,8 @@ export function addLandscape(group){
     const size=6+random()*11,high=4+random()*8;
     t.position.set(x,h+high*.35,z);t.scale.set(size,high,size*.76);
     t.rotation.y=(random()-.5)*.34;t.updateMatrix();
-    roofs.setMatrixAt(count,t.matrix);roofs.setColorAt(count++,col.set([0xcac9bd,0xb6b3a9,0xaca99d,0xc2c6bf][i%4]));
+    roofs.add(t.matrix,col.set(roofColors[i%4]));
+    count++;
   }
-  roofs.count=count;group.add(roofs);
+  return {trees:trees.pack(treeGeometry),clusters:clusters.pack(clusterGeometry),roofs:roofs.pack(roofGeometry)};
 }

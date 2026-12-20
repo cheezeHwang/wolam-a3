@@ -7,11 +7,16 @@ import {addGarden} from './garden.js';
 import {mapPoint,playgrounds,courts} from './circulation.js';
 import {addCommunity} from './community.js';
 import {datum,axis,wx,wz,groundEL,floorEL,eastRoad,eastX,roadX,gates,deckX} from './levels.js';
-import {addLandscape,grade} from './landscape.js';
+import {addLandscape,grade,terrainMode} from './landscape.js';
 import {buildNeighbour} from './neighbour.js';
+import {hostWing,photoOutlook,wingBays} from './outlook-site.js';
+import {addWindowTraffic} from './window-traffic.js';
+import {collectInstances,addInstanceTiles} from './spatial-instances.js';
 import * as THREE from 'three';
 
+let plantedSite;
 export function buildBlocks(scene, renderer, omit=null) {
+  const firstChild=scene.children.length;
   const paint = (color) => new THREE.MeshStandardMaterial({color, roughness:.93});
   const white = paint(0xdfd9cb);
   const warm = paint(0xb8ae99);
@@ -27,8 +32,6 @@ export function buildBlocks(scene, renderer, omit=null) {
   const beds = paint(0x7b6546);
 
 
-  let seed = 9334;
-  const random = () => ((seed = (1664525*seed + 1013904223) >>> 0) / 4294967296);
   const cube = new THREE.BoxGeometry();
   const box = (parent, material, x,y,z, w,h,d,cast=true) => {
     const mesh = new THREE.Mesh(cube, material);
@@ -214,9 +217,55 @@ export function buildBlocks(scene, renderer, omit=null) {
   }
 
 
-  const treePositions=[];
+  const mode=terrainMode();
+  const treePositions=plantedSite&&plantedSite.mode===mode?null:[];
   addGarden({scene,local,paint,white,steel:charcoal,roof,timber:warm,trim,plan,trees:treePositions});
   addDistrict({scene,box,paint,grade,trees:treePositions,white,warm,stone,parapet,roof,glazing,trim});
+  const crown=new THREE.IcosahedronGeometry(1,1),trunk=new THREE.CylinderGeometry(.095,.18,1,5);
+  if(treePositions)plantedSite={mode,...growSiteTrees(treePositions,crown,trunk)};
+  addInstanceTiles(scene,trunk,paint(0x645940),plantedSite.stems);
+  addInstanceTiles(scene,crown,paint(0xffffff),plantedSite.canopy,true,true);
+
+  // The engine is always parked on the clear pad at 303.
+  addFireEngine(scene);
+
+  // Batch static facade trim, street furniture and playground pieces by material.
+  scene.updateMatrixWorld(true);
+  const boxBatches = new Map();
+  const roots=scene.children.slice(firstChild);
+  for(const root of roots)root.traverse(object => {
+    object.matrixAutoUpdate=false;
+    if(object.userData.facility || object.userData.dong || !object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
+    const key = object.material.uuid+'-'+object.castShadow;
+    if(!boxBatches.has(key)) boxBatches.set(key,[]);
+    boxBatches.get(key).push(object);
+  });
+  for(const batch of boxBatches.values()) {
+    if(batch.length<2) continue;
+    const mesh = new THREE.InstancedMesh(cube,batch[0].material,batch.length);
+    mesh.castShadow = batch[0].castShadow;
+    mesh.receiveShadow = true;
+    batch.forEach((object,index) => {
+      mesh.setMatrixAt(index,object.matrixWorld);
+      object.removeFromParent();
+    });
+    scene.add(mesh);
+  }
+
+
+  addLandscape(scene);
+  const future=buildNeighbour(scene);
+  // The local transforms are fixed. The window view can still move the whole
+  // district into its own coordinate system before computing world matrices.
+  for(let i=firstChild+roots.length;i<scene.children.length;i++)scene.children[i].traverse(object=>{
+    object.updateMatrix();object.matrixAutoUpdate=false;
+  });
+  return {front,back,end,pick,anchors,selectable,future};
+}
+
+function growSiteTrees(treePositions,crown,trunk){
+  let seed=9334;
+  const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
   function plant(x,z,s){
     if(reserved(wx(x),wz(z),1.4))return;
     if(x>721&&x<1420&&z>352&&z<1650)return;
@@ -272,10 +321,8 @@ export function buildBlocks(scene, renderer, omit=null) {
   function treesAlongRoad(x,z){
     if(!reserved(wx(x),wz(z),1.5))treePositions.push([wx(x),wz(z),3.4+random(),random()]);
   }
-  const crown = new THREE.IcosahedronGeometry(1,1);
-  const trunk = new THREE.CylinderGeometry(.095,.18,1,5);
-  const canopy = new THREE.InstancedMesh(crown,paint(0xffffff),treePositions.length*3);
-  const stems = new THREE.InstancedMesh(trunk,paint(0x645940),treePositions.length);
+  const canopy=collectInstances(130,treePositions.length*3,true);
+  const stems=collectInstances(130,treePositions.length);
   const leaf = new THREE.Color();
   const instance = new THREE.Object3D();
   const treeColors = [0x718740,0x677b37,0x485b26,0x567339,0x76854a,0x53652e,0x828d44,0x516645];
@@ -285,67 +332,17 @@ export function buildBlocks(scene, renderer, omit=null) {
     instance.position.set(x,base+s*.37,z);
     instance.scale.set(.67+s*.085,s*.74,.67+s*.085);
     instance.updateMatrix();
-    stems.setMatrixAt(i,instance.matrix);
+    stems.add(instance.matrix);
     for(let j=0;j<3;j++){
       instance.position.set(x+(j-1)*s*.23,base+s*(s<1.6?.49:j===1?.94:.76),z+(random()-.5)*s*.46);
       instance.scale.set(s*.37,s*(.35+random()*.18),s*.33);
       instance.rotation.set(random()*.5,random()*Math.PI,random()*.4);
       instance.updateMatrix();
-      const index = i*3+j;
-      canopy.setMatrixAt(index,instance.matrix);
-      canopy.setColorAt(index,leaf.set(treeColors[Math.floor(hue*treeColors.length)]).multiplyScalar(.84+random()*.35));
+      canopy.add(instance.matrix,leaf.set(treeColors[Math.floor(hue*treeColors.length)]).multiplyScalar(.84+random()*.35));
     }
     instance.rotation.set(0,0,0);
   }
-  canopy.castShadow = true;
-  canopy.receiveShadow = true;
-  scene.add(stems,canopy);
-
-  // The engine is always parked on the clear pad at 303. A window scene
-  // uses a still street backdrop. The outdoor renderer adds moving traffic.
-  addFireEngine(scene);
-  if(omit){
-    const carPaints = [paint(0xd5d5cc),paint(0x393e44),paint(0x8c7770),paint(0xa1aead)];
-    for(const [i,x,z,angle] of [[0,695,627,1.62],[1,700,747,1.61],[2,705,499,1.65],[3,223,166,.58],[4,279,183,.65],[5,490,342,.4],[6,601,366,.24],[7,27,676,1.54],[8,8,397,1.55],[9,683,920,1.56]]){
-      const car = new THREE.Group();
-      car.position.set(wx(x),grade(wx(x),wz(z))+.08,wz(z));
-      car.rotation.y = -angle;
-      scene.add(car);
-      box(car,carPaints[i%4],0,.49,0,4,.67,1.7);
-      box(car,carPaints[i%4],-.19,.94,0,1.95,.47,1.53);
-      for(const side of [-1,1]){
-        box(car,charcoal,-.2,.95,side*.783,1.62,.26,.037);
-        box(car,charcoal,1.18,.29,side*.8,.57,.47,.21);
-        box(car,charcoal,-1.18,.29,side*.8,.57,.47,.21);
-      }
-    }
-  }
-
-  // Batch static facade trim, street furniture and playground pieces by material.
-  scene.updateMatrixWorld(true);
-  const boxBatches = new Map();
-  scene.traverse(object => {
-    if(object.userData.facility || object.userData.dong || !object.isMesh || object.geometry!==cube || Array.isArray(object.material)) return;
-    const key = object.material.uuid+'-'+object.castShadow;
-    if(!boxBatches.has(key)) boxBatches.set(key,[]);
-    boxBatches.get(key).push(object);
-  });
-  for(const batch of boxBatches.values()) {
-    if(batch.length<2) continue;
-    const mesh = new THREE.InstancedMesh(cube,batch[0].material,batch.length);
-    mesh.castShadow = batch[0].castShadow;
-    mesh.receiveShadow = true;
-    batch.forEach((object,index) => {
-      mesh.setMatrixAt(index,object.matrixWorld);
-      object.removeFromParent();
-    });
-    scene.add(mesh);
-  }
-
-
-  addLandscape(scene);
-  const future=buildNeighbour(scene);
-  return {front,back,end,pick,anchors,selectable,future};
+  return {stems:stems.pack(trunk),canopy:canopy.pack(crown)};
 }
 
 // Convert the selected wing and line on the site plan into a local apartment coordinate system.
@@ -355,12 +352,16 @@ export function windowScene(parent, renderer, dong, floor, ho) {
   const wing=wings.find(w=>w[5].includes(line))||wings[0];
   const [x,z,len,bearing,,lines]=wing;
   const angle=THREE.MathUtils.degToRad(bearing);
-  const offset=((Math.max(0,lines.indexOf(line))+.5)/lines.length-.5)*len;
+  const bays=wingBays(dong,wing);
+  const bay=bays.find(q=>q.line===line);
+  const offset=bay?bay.center/axis:((Math.max(0,lines.indexOf(line))+.5)/lines.length-.5)*len;
   const spotX=(x-372+Math.cos(angle)*offset)*axis;
   const spotZ=(z-550+Math.sin(angle)*offset)*axis;
   const height=floorEL(dong,floor)-datum;
   const context=new THREE.Group();
-  const {future}=buildBlocks(context,renderer,wing);
+  const blocks=buildBlocks(context,renderer,wing);
+  const {future}=blocks;
+  if(bay)hostWing(context,dong,floor,line,wing,bays,blocks);
   context.traverse(o=>{
     if(o.isMesh){o.castShadow=!!(o.userData.dong||o.userData.neighbour||o.userData.facility);o.receiveShadow=false}
   });
@@ -379,5 +380,19 @@ export function windowScene(parent, renderer, dong, floor, ho) {
     bodies.push({x:center.x,z:center.z,top:center.y+o.scale.y/2,bottom:center.y-o.scale.y/2,
       a:o.scale.x/2,b:o.scale.z/2,c:side.x,s:-side.z,neighbour:o.userData.neighbour});
   });
-  return {bodies,bearing:180+bearing,angle,spotX,spotZ,height,groundEL:groundEL(dong),future};
+  // Keep the moving street actors outside the static shadow and sightline setup.
+  const updateTraffic=addWindowTraffic(context);
+  let outlook, previousMode=false;
+  return {
+    bodies,bearing:180+bearing,angle,spotX,spotZ,height,groundEL:groundEL(dong),future,updateTraffic,
+    setPhoto(value){
+      if(value!==previousMode){
+        if(value)outlook??=photoOutlook(context);
+        outlook?.enable(value);
+        previousMode=value;
+      }
+      return value?outlook.paint:null;
+    },
+    dispose(){outlook?.dispose();}
+  };
 }
