@@ -3,7 +3,6 @@ import {addSky} from './sky.js';
 import {sunshine} from './sun.js';
 import {windowScene} from './world.js';
 import {createPhotoEnvironment} from './photo-lighting.js';
-import {createPhotoReflectionTarget} from './photo-reflections.js';
 import {createPhotoRenderer} from './photo-renderer.js';
 
 export function disposeScene(root, keepTexture=()=>false){
@@ -46,7 +45,7 @@ export function createInteriorSession(container,{photo=false}={}){
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.4,far:850});
   let unitKey, world, site, skies=new Map(), solarKey, solar;
-  let environment, photoRenderer, reflectionTarget, previouslyPhoto;
+  let environment, photoRenderer, previouslyPhoto;
   let activeDispose, activeRestore, retiredDispose, disposed=false, contextLost=false;
 
   function releaseWorld(){
@@ -63,7 +62,6 @@ export function createInteriorSession(container,{photo=false}={}){
   }
   function releasePhotoBuffers(){
     photoRenderer?.releaseBuffers();
-    reflectionTarget?.setSize(1,1);
   }
   function onContextLost(){contextLost=true;}
   function onContextRestored(){
@@ -123,8 +121,7 @@ export function createInteriorSession(container,{photo=false}={}){
     getPhotoResources(){
       environment??=createPhotoEnvironment(renderer);
       photoRenderer??=createPhotoRenderer(renderer);
-      reflectionTarget??=createPhotoReflectionTarget(renderer);
-      return {environment:environment.texture,photoRenderer,reflectionTarget};
+      return {environment:environment.texture,photoRenderer};
     },
     setShadowSize(size){
       if(sun.shadow.mapSize.x===size&&sun.shadow.mapSize.y===size)return;
@@ -154,7 +151,6 @@ export function createInteriorSession(container,{photo=false}={}){
       sun.shadow.dispose();
       environment?.dispose();
       photoRenderer?.dispose();
-      reflectionTarget?.dispose();
       canvas.removeEventListener('webglcontextlost',onContextLost);
       canvas.removeEventListener('webglcontextrestored',onContextRestored);
       renderer.dispose();

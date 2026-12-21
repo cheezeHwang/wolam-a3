@@ -11,7 +11,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { finishPhotoMaterials } from './photo-materials.js';
 import { setupPhotoLighting, createFixtureLighting } from './photo-lighting.js';
 import { batchPhotoBoxes } from './photo-batching.js';
-import { photoReflections } from './photo-reflections.js';
 import { mountPhotoStick } from './photo-stick.js';
 import { geometryCache, useInteriorTextures, isSharedInteriorTexture } from './interior-resources.js';
 import {createInteriorSession,disposeScene} from './interior-session.js';
@@ -175,12 +174,13 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   const p=ctx.pantry, corridor=p.corridor;
   const merged=Boolean(options.merged);
   const rooms3D=[
-    photo ? roomView('거실',ctx.tx-.72,isB?3.66:3.85,ctx.tx+.49,1.15,.94,77,1.44)
-      : roomView('거실',ctx.tx+.02,3.84,ctx.tx,1.25,.80,76),
-    isB?roomView('주방',11.62,2.62,13.27,1.20,5.02,82):(photo ? roomView('주방',5.75,3.52,5.17,1.09,7.84,65,1.44) : roomView('주방',5.48,3.40,5.15,1.13,7.28,77)),
+    // Same living-room viewpoint in both modes so the room does not
+    // appear to change size when switching photorealistic/3D.
+    isB?roomView('거실',10.42,3.93,ctx.tx+.55,1.18,1.05,76):roomView('거실',ctx.tx-.45,4.34,ctx.tx+.55,1.18,1.05,76), // outside both modes' blocker union: no nearestOpen shift
+    isB?roomView('주방',11.60,3.12,13.27,1.20,5.02,82):roomView('주방',5.75,3.52,5.17,1.09,7.84,65,1.44),
     isB ? roomView('냉장고장',11.83,3.68,options.fridgeStorage?11.94:11.36,1.15,5.57,78,1.36)
       : roomView('냉장고장',6.10,6.22,4.13,1.13,options.fridgeStorage?6.20:5.56,78,1.36),
-    photo ? roomView('침실1',.8,3.35,2.05,.91,1.6,73) : roomView('침실1',2.88,3.61,1.65,1.06,1.35,78),
+    roomView('침실1',1.08,3.35,2.05,.91,1.6,73),
     ...(merged ? [
       isB ? roomView('침실2',7.93,3.08,6.06,1.06,1.46,80,1.46)
         : roomView('침실2',7.94,3.08,9.87,1.06,1.45,80,1.46),
@@ -189,12 +189,12 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       isB ? roomView('침실3',7.94,3.03,7.32,1.01,1.14,80) : roomView('침실3',10.32,2.76,11.19,1.04,1.29,77,1.47),
     ]),
     isB?roomView('현관',5.385,3.72,5.385,1.02,5.92,84,1.40):roomView('현관',9.86,3.75,9.86,1.02,5.82,84,1.40),
-    isB?roomView('욕실1',b1.door,photo?b1.z0+.10:4.48,7.96,1,6.03,86,1.41)
-      :roomView('욕실1',photo?11.22:10.94,b1.door,photo?12.22:12.26,photo?.99:.98,photo?4.77:4.90,photo?84:86,1.4),
+    isB?roomView('욕실1',b1.door,b1.z0+.10,7.96,1,6.03,86,1.41)
+      :roomView('욕실1',11.22,b1.door,12.22,.99,4.77,84,1.4),
     isB?roomView('발코니',13.09,1.59,14.06,1,.88,86,1.39):roomView('발코니',7.24,6.50,8.62,.88,7.15,84,1.44),
     roomView('드레스룸',1.14,4.02,.78,1.15,5.89,81),
-    accessible?roomView('욕실2',photo?b2.x0+.10:1.55,b2.door,3,1.08,5.27,85,1.45)
-      :roomView('욕실2',b2.door,b2.z0+(photo?.105:-.14),b2.x1-.43,1,b2.z1-.31,photo?83:86,1.39),
+    accessible?roomView('욕실2',b2.x0+.10,b2.door,3,1.08,5.27,85,1.45)
+      :roomView('욕실2',b2.door,b2.z0+.105,b2.x1-.43,1,b2.z1-.31,83,1.39),
     ...(corridor?[roomView('복도 팬트리',corridor.center,corridor.face-.72,corridor.center,1.05,corridor.rear,84,1.31)]:[]),
     ...(!p.large?[roomView('현관 팬트리',p.face+p.dir*.68,p.center,p.face-p.dir*1.05,1.05,p.center-.04,84,1.31)]:[]),
     isB?roomView('실외기실',13.11,5.79,14.06,.83,6.51,85,1.39):roomView('실외기실',.80,6.90,1.66,.84,7.76,85,1.37),
@@ -232,9 +232,8 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   for(const obj of obstacles){obj.x=X(obj.x);obj.z=Z(obj.z)}
   if(photo)batchPhotoBoxes([fittings,furniture,ceiling],M.mirror,floors);
   for(const get of [boxGeometry,roundedGeometry,cylinderGeometry,contactGeometry])get.clear();
-  const {environment,photoRenderer,reflectionTarget}=photo?session.getPhotoResources():{};
+  const {environment,photoRenderer}=photo?session.getPhotoResources():{};
   const photoLighting=photo?setupPhotoLighting(scene,environment,ctx,sign,[shell,fittings,furniture,ceiling]):null;
-  const reflections=photo?photoReflections(scene,renderer,camera,[fittings,furniture],M.mirror,reflectionTarget):null;
   const renderSize=new THREE.Vector2();
   const ahead=new THREE.Vector3();
   const fixtures=photo?createFixtureLighting(scene,[fittings,furniture,ceiling]):null;
@@ -451,7 +450,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     animation=requestAnimationFrame(update);
     if(session.contextLost)return;
     if(spin&&fan&&!overview){fan.rotation.y+=dt*3.8;dirty=true}
-    const portraitAdjustment=clamp((1.15-camera.aspect)*(photo?24:18),0,photo?16:10);
+    const portraitAdjustment=clamp((1.15-camera.aspect)*24,0,16);
     const fov=overview?47:Math.min(91,targetFov+portraitAdjustment);
     const lensMoving=Math.abs(camera.fov-fov)>.05;
     const moving=!overview&&(keys.size||stick.lengthSq()||travel.length||pos.distanceToSquared(desired)>.000001||Math.abs(yaw-targetYaw)>.0005||Math.abs(pitch-targetPitch)>.0005);
@@ -513,15 +512,6 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       renderer.getDrawingBufferSize(renderSize);
       camera.getWorldDirection(ahead).multiplyScalar(1.65).add(camera.position);
       fixtures(camera.position,ahead,overview);
-      // The reflection runs before the new interior's first shadow pass.
-      // Avoid sampling a shadow map that still describes the previous scene.
-      const shadowMap=sun.shadow.map;
-      if(!hasRendered)sun.shadow.map=null;
-      try{
-        reflections.render(photoQuality,overview,renderSize.x,renderSize.y);
-      }finally{
-        if(!hasRendered)sun.shadow.map=shadowMap;
-      }
       photoRenderer.render(scene,camera,photoQuality,overview);
       if(photoQuality&&!overview)photoBuffersInUse=true;
       else if(photoBuffersInUse&&!releasePhotoBuffersFrame&&!run){

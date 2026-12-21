@@ -5,7 +5,7 @@ export function addLiving(ctx) {
     addPhotoLounge(ctx);
     return;
   }
-  const {THREE,box,cylinder,upholstered,mat,M,furniture,blocker,isB,livingX,plant,curtain,interiorTextures}=ctx;
+  const {THREE,box,cylinder,upholstered,mat,M,furniture,blocker,isB,variant,livingX,plant,curtain,interiorTextures}=ctx;
   const left = isB ? 1.66 : -2.53;
   const right = isB ? 4.61 : .68;
   const white = mat(0xf0eeea,.83);
@@ -16,10 +16,10 @@ export function addLiving(ctx) {
   green.map = rose.map = M.linen.map;
 
   const sofaX = right-.44;
-  const sofaOffset = isB ? -.26 : 0;
+  const sofaOffset = isB ? (variant?-.07:-.12) : (variant?.05:0); // B chaise end z=2.63 both variants, 610 clear of island z=3.24
   const seats = [-3.60,-2.93,-2.26].map(z=>z+sofaOffset);
-  const lengths = [.67,.67,.77];
-  const depths = [.82,.82,1.15];
+  const lengths = [.69,.69,.79]; // frame-included AABB B 2,080 / A 2,160 (armrest), depth 1,100
+  const depths = [.80,.80,1.075];
   const sofaBase = mat(0xb5b2a8,.97);
   seats.forEach((z,i) => {
     const d = depths[i];
@@ -29,7 +29,7 @@ export function addLiving(ctx) {
     upholstered(d+.025,.15,lengths[i]-.006,x,.433,z,ivory,.073);
     upholstered(.22,.36,lengths[i]-.012,right-.178,.636,z,ivory,.11).rotation.z=-.11;
   });
-  upholstered(.75,.24,.15,sofaX+.02,.544,-3.95,ivory,.073);
+  upholstered(.75,.24,.15,sofaX+.02,.544,isB?-3.93:-3.95+sofaOffset,ivory,.073);
   blocker(sofaX,-3.26+sofaOffset,.86,1.40);
   blocker(sofaX-.15,-2.26+sofaOffset,1.18,.78);
   for(const [z,dye,roll] of [[-3.67,green,.23],[-3.33,white,-.24],[-2.25,rose,.28]]){
@@ -65,8 +65,8 @@ export function addLiving(ctx) {
 
   const rug=mat(0xd4d1ca,1);
   rug.map=M.rug.map;
-  box(isB?2.02:2.22,.014,2.12,livingX-.04,.011,-2.92,rug,furniture,false);
-  const tableX=livingX-.28, tableZ=-2.88;
+  box(isB?2.02:2.22,.014,2.12,livingX-.04,.011,-2.92+(isB?sofaOffset+.26:sofaOffset),rug,furniture,false);
+  const tableX=livingX-.28, tableZ=-2.88+(isB?sofaOffset+.26:sofaOffset);
   const tableTop=mat(0xeeebe3,.74);
   const table= cylinder(.39,.39,.037,tableX,.375,tableZ,tableTop);
   table.scale.z=1.24;
@@ -78,7 +78,7 @@ export function addLiving(ctx) {
   cylinder(.032,.032,.001,tableX+.145,.498,tableZ-.185,M.charcoal);
   plant(livingX-.94,-3.87,.58);
 
-  const artX=right-.045, artY=1.54, artZ=-2.86+sofaOffset;
+  const artX=right-.045, artY=1.30, artZ=isB?-3.025+(variant?.05:0):-2.945+(variant?.05:0); // sofa AABB centre
   const printMap=interiorTextures.get('living-print',()=>{
     const canvas=document.createElement('canvas');
     canvas.width=650;canvas.height=284;
@@ -100,7 +100,7 @@ export function addLiving(ctx) {
   });
   const art=mat(0xffffff,.93);art.map=printMap;
   const frame=mat(0x635749,.63);
-  const frameWidth=1.63, frameHeight=.713;
+  const frameWidth=1.457, frameHeight=.619;
   const artGroup=new THREE.Group();
   furniture.add(artGroup);
   artGroup.position.set(artX,artY,artZ);
@@ -144,7 +144,7 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
   box(.011,top,end-start,wall+.005,top/2,(start+end)/2,grout,shell,false);
 
   // Decorative sheet on the sofa side, within the actual partition.
-  const sofaWall=isB?12.48:7.20;
+  const sofaWall=isB?12.37:7.20;
   const sofaEnd=isB?2.58:3.39;
   const sheet=mat(photo?0xe9e4de:0xe1ded7,.80);
   const reveal=mat(0xc3bfb9,.86);
@@ -245,8 +245,7 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
     : new THREE.MeshBasicMaterial({map:screenMap,toneMapped:false});
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(tvW-.014,tvW*.565-.014),screenMaterial);
   if(photo){
-    screen.userData.photoMirror=true;
-    screen.userData.photoReflection=.19;
+    screen.userData.noPhotoBatch=true;
   }
   screen.position.set(face+.053,1.28,tvZ);
   screen.rotation.y=Math.PI/2;

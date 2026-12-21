@@ -112,9 +112,13 @@ export function addPhotoBedrooms(c) {
   const study=isB?[3.60,6.30]:[7.40,9.80];
   const nursery=isB?[6.42,8.52]:[9.92,12.61];
   const secondaryZ=isB?3.31:3.39;
-  const deskWall=o.merged?study[0]:study[1];
-  const direction=o.merged?1:-1;
-  const shelfZ=isB&&o.merged&&o.builtIn?1.91:2.32, deskX=deskWall+direction*.27;
+  // Desk goes on the wall opposite the bedroom door: B study door is at
+  // x 5.40-6.30 (right end), A study door at x 7.40-8.30 (left end).
+  // Previously B (and merged A) placed it in front of the door, leaving
+  // only 0.375 m of the 0.90 m opening clear.
+  const deskWall=isB?study[0]:study[1];
+  const direction=isB?1:-1;
+  const shelfZ=isB&&o.builtIn?1.94:2.32, deskX=deskWall+direction*.27;
   const deskLength=1.53;
   box(.508,.064,deskLength,deskX,.751,shelfZ,oak);
   box(.045,.109,deskLength-.04,deskX+direction*.239,.688,shelfZ,oak);
@@ -159,7 +163,7 @@ export function addPhotoBedrooms(c) {
   line([lx-.133,2.26,lz-.133],[lx-.133,1.54,lz-.133],.004,brass,ceiling);
   sphere(lx-.133,1.47,lz-.133,.099,.095,.099,warm,ceiling);
   glow(lx-.133,1.46,lz-.125,1.7,1.8,ceiling);
-  if(!o.merged)artwork(study[0]+.020,1.30,1.95,.48,.72,Math.PI/2,1);
+  if(!o.merged)artwork(isB?study[1]-.020:study[0]+.020,1.30,1.95,.48,.72,isB?-Math.PI/2:Math.PI/2,1);
 
   // A low nursery cabinet sets the window behind a settee, with a proper cot against the other wall.
   const nx=(nursery[0]+nursery[1])/2;

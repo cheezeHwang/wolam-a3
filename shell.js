@@ -82,7 +82,7 @@ export function buildUnit(c) {
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
   const openings=B?[[.80,3.20],[4.20,5.70,1],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
-    [[.90,3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]];
+    [[variant?.80:.90,variant?3.20:3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]] // bed1 window: A2 only shifted -100 (plan p.84); A1/A-H p.9/57;
   const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
   const frontT=(B?.435:.465)-(variant?.05:0);
   let prev=0;
@@ -124,7 +124,7 @@ export function buildUnit(c) {
     rect(0,3.58,6.11,6.31);rect(3.41,4.34,4.47,6.31);
     rect(7.06,7.2,6.11,6.31);
     rect(7.13,12.72,6.11,6.31);rect(9.4,10.18,4.5,6.11);
-    rect(12.48,12.7,.12,2.58);
+    rect(12.37,12.55,.12,2.58); // B living clear width 3,650 (elev. p.139/183, ceiling p.147/191); front chain 3,600 (plan p.132/176)
     rect(13.59,14.45,1.72,2.48);
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
     rect(14.45,width,0,3.76);
@@ -175,7 +175,7 @@ export function buildUnit(c) {
     rect(B?pantry.face:pantry.right,B?pantry.left:pantry.face,pantry.front,pantry.frameStart,pantry.level);
   }
   // The recessed living-room ceiling is 100 mm above the 2,300 mm main plane.
-  const tx=B?10.52:5.40, tz=1.94, tw=B?2.45:2.4, td=B&&!variant?2.18:2.22;
+  const tx=B?10.545:5.40, tz=B?1.945:2.0, tw=B?2.45:2.4, td=variant?(B?2.22:2.27):(B?2.17:2.22); // recess depth A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147)
   const cap=(l,r,f,b,h=2.3)=>box(r-l,.105,b-f,(l+r)/2,h+.0525,(f+b)/2,M.white,ceiling,true);
   if(o.lighting==='direct'){
     cap(0,width,0,depth);

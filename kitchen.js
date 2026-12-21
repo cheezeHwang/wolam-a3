@@ -338,7 +338,7 @@ export function addKitchen({THREE, box, cylinder, sphere, upholstered, roundedGe
   let islandForSettings;
   if (!accessible && options.island) {
     const islandLength = isB ? 1.50 : 1.35;
-    const island = isB ? cabinetFrame(12.01,2.69,-Math.PI/2)
+    const island = isB ? cabinetFrame(12.01,3.24,-Math.PI/2)
       : cabinetFrame(5.33,5.90);
     islandForSettings=island;
     island.obstacle(islandLength/2,-.30,islandLength,.60);

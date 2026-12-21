@@ -20,7 +20,7 @@ export function batchPhotoBoxes(groups, mirrors, floors) {
       const m = mesh.material;
       const geometry = mesh.geometry;
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length ||
-          mesh.userData.wall || mesh.userData.photoMirror || excluded.has(mesh) ||
+          mesh.userData.wall || mesh.userData.noPhotoBatch || excluded.has(mesh) ||
           m?.transparent || Array.isArray(m) || m === mirrors ||
           mesh.customDepthMaterial || mesh.customDistanceMaterial ||
           !mesh.frustumCulled || mesh.layers.mask !== 1 ||

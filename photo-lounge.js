@@ -2,23 +2,39 @@ import {addCoffee} from './photo-coffee.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures}) {
-  const left=isB?8.72:3.60, right=isB?12.48:7.20;
-  const sofaX=x=>right+x-7.20;
-  const surfaceZ=z=>frontT+(z-.465)*(isB?.89:.96);
+  const left=isB?8.72:3.60, right=isB?12.37:7.20;
   const centerX=x=>(left+right)/2+x-5.40;
   const group=new THREE.Group();
   furniture.add(group);
-  addSofa({THREE,mat,interiorTextures,furniture:group,blocker:(x,z,w,d)=>blocker(sofaX(x),surfaceZ(z),w,d,true)});
-  for(const part of group.children){
-    // Sofa piping is authored in plan coordinates within the original study.
-    const source=part.geometry?.parameters?.path;
-    part.position.x=source ? sofaX(0) : sofaX(part.position.x);
-    part.position.z=source ? surfaceZ(0) : surfaceZ(part.position.z);
-    if(source)part.scale.z=isB?.89:.96;
-    else if(part.geometry && part.material.name==='Cream bouclé')part.scale.z=isB?.89:.96;
-    if(part.userData.rug)part.position.x=centerX(5.62);
+  // Frame-included sofa AABB, identical in both modes: B 2,080, A 2,160 long,
+  // 1,100 deep. B chaise end z=2.63 leaves 610 to the island (z=3.24).
+  // Previously only bouclé/piping were scaled, leaving the plinth frame at
+  // its authored 2,270 length.
+  const sofaLength=isB?2.08:2.16, sofaEnd=isB?2.63:2.78;
+  const sofaBack=isB?12.358:7.188, sofaCenterZ=sofaEnd-sofaLength/2;
+  const authoredBlockers=[];
+  addSofa({THREE,mat,interiorTextures,furniture:group,
+    blocker:(x,z,w,d)=>authoredBlockers.push([x,z,w,d])});
+  const sofa=new THREE.Group();
+  group.add(sofa);
+  for(const part of [...group.children]){
+    if(part===sofa)continue;
+    if(part.userData.rug){part.position.x=centerX(5.62);part.position.z=sofaCenterZ;}
+    else if(part.isGroup&&part.position.y>1.2){
+      // Artwork (y=1.27) and pendants (y>=1.33) are decor, not sofa frame.
+      const isArt=Math.abs(part.position.y-1.27)<.01;
+      part.position.x=isArt?right-.043:right-(7.20-part.position.x);
+      part.position.z=isArt?sofaCenterZ:sofaEnd-sofaLength+.06;
+    }else sofa.add(part);
   }
-  addCoffee({THREE,box,mat,interiorTextures,furniture:group,blocker,x:centerX(5.32),z:surfaceZ(2.04)});
+  const bounds=new THREE.Box3().setFromObject(sofa);
+  const size=bounds.getSize(new THREE.Vector3());
+  const sx=1.10/size.x, sz=sofaLength/size.z;
+  sofa.scale.set(sx,1,sz);
+  sofa.position.set(sofaBack-bounds.max.x*sx,0,sofaEnd-bounds.max.z*sz);
+  for(const [x,z,w,d] of authoredBlockers)
+    blocker(sofaBack-(bounds.max.x-x)*sx,sofaEnd-(bounds.max.z-z)*sz,w*sx,d*sz,true);
+  addCoffee({THREE,box,mat,interiorTextures,furniture:group,blocker,x:centerX(5.32),z:sofaCenterZ});
   const linen=mat(0xe7e1d7,.94);linen.side=THREE.DoubleSide;
   for(const [x,sign] of [[left+.082,1],[right-.082,-1]]){
     const cloth=new THREE.PlaneGeometry(.59,2.267,117,22);
@@ -194,7 +210,7 @@ function addSofa({THREE,mat,furniture,blocker,interiorTextures}) {
   rugMesh.userData.rug=true;
 
   const artwork=new THREE.Group();
-  artwork.position.set(7.157,1.44,2.10);
+  artwork.position.set(7.157,1.27,2.02);
   artwork.rotation.y=-Math.PI/2;
   artwork.userData.hideInOverview=true;
   furniture.add(artwork);

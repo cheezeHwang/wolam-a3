@@ -25,8 +25,7 @@ export function addPhotoFridge({THREE,frame,u,drawers,finish,mat}){
       const front=new THREE.Mesh(new THREE.PlaneGeometry(width/2-.015,1.023),glass);
       front.position.set(x,1.383,-.7557);
       front.rotation.y=Math.PI;
-      front.userData.photoMirror=true;
-      front.userData.photoReflection=.39;
+      front.userData.noPhotoBatch=true;
       frame.group.add(front);
     }
     if(!drawers)panel(x,width/2-.008,.071,.833,finish,true);

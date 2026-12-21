@@ -38,11 +38,12 @@ export function displayFurniture(c,obstacles,fittings){
     }
     return result;
   }
-  function bounds(left,right,x0,x1,end){
-    const sx=(x1-x0)/(right-left),sz=(end-frontT)/2.60;
-    return {sx,sz,ox:x0-left*sx,oz:frontT+4.18*sz};
+  // Real-size furniture only (scale=1): earlier fits stretched furniture
+  // to fill rooms (B lounge sx 1.275, then uniform ~1.10), overstating size.
+  function bounds(left,right,x0,x1,end,anchorRight=false){
+    return {sx:1,sz:1,ox:anchorRight?x1-right:x0-left,oz:frontT+4.18};
   }
-  const lounge=B?bounds(1.66,4.61,8.72,12.48,3.29):bounds(-2.53,.68,3.60,7.20,3.37);
+  const lounge=B?bounds(1.66,4.61,8.72,12.37,3.29,true):bounds(-2.53,.68,3.60,7.20,3.37,true);
   const master=bounds(-5.595,cuts[0]-.075,.11,3.40,3.27);
   const study=B?bounds(-2.655,-.495,3.60,6.30,3.31):bounds(.835,3.015,7.40,9.80,3.39);
   const nursery=B?bounds(-.345,1.505,6.42,8.52,3.31):bounds(3.165,5.595,9.92,12.61,3.39);
