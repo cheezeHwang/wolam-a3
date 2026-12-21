@@ -10,7 +10,7 @@
 <link rel="preload" href="./assets/pretendard.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 const wolamBoot = (() => {
-  const scenes = {"site": ["./modules/site-3JSUDMTI.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"], "interior": ["./modules/interior-AOVNENO7.js", "./modules/chunk-BGE5Q4L4.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"]};
+  const scenes = {"site": ["./modules/site-3JSUDMTI.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"], "interior": ["./modules/interior-74VSTY63.js", "./modules/chunk-BGE5Q4L4.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"]};
   const loaded = new Set();
   const normalize = href => {
     try { return new URL(href, location.href).href; } catch { return href; }
@@ -47,7 +47,7 @@ const wolamBoot = (() => {
   return {initial,site,legacySite,preload,portrait:(width,height) => width / height < 1.38};
 })();
 </script>
-<link rel="modulepreload" href="./modules/main-EUE4C5FI.js">
+<link rel="modulepreload" href="./modules/main-OMI4J4EI.js">
 <link rel="modulepreload" href="./modules/chunk-BGE5Q4L4.js">
 <link rel="modulepreload" href="./modules/chunk-UOVWUZUR.js">
 <link rel="stylesheet" href="./style.css">
@@ -254,7 +254,7 @@ const wolamBoot = (() => {
   <div class="floating" id="rooms"></div>
   <p class="tour-note">드래그로 시선 회전 · 바닥을 클릭하거나 방향키로 이동</p>
 </section>
-<div id="loading" role="status" hidden><div aria-hidden="true"></div><span>3D 공간을 불러오고 있습니다</span></div>
+<div id="loading" role="status" hidden><div class="loading-spinner" aria-hidden="true"></div><span id="loadingLabel">3D 공간을 불러오고 있습니다</span><span id="loadingPercent" hidden>0%</span><div id="loadingProgress" role="progressbar" aria-label="실내 로딩 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i></i></div></div>
 </main>
 <dialog id="sectionDialog" aria-labelledby="sectionTitle">
   <div class="modalhead"><h2 id="sectionTitle">동별 지반과 도로 단면</h2><button aria-label="닫기" class="square" id="sectionClose"><i data-i="x"></i></button></div>
@@ -290,5 +290,5 @@ const wolamBoot = (() => {
 <a href="wolam-a3.zip" download>소스 코드 ZIP 저장 <i data-i="download" data-size="14"></i></a></div>
 </div></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="./modules/main-EUE4C5FI.js"></script>
+<script type="module" src="./modules/main-OMI4J4EI.js"></script>
 </body></html>

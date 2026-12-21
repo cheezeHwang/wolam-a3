@@ -179,8 +179,10 @@ function project(points){
 }
 sync();
 const aerial=setupPhoto($('aerial'),$('picture'),project);
+let activeLoadToken=null;
 function stop(keepInterior=false){
   version++;
+  if(activeLoadToken)activeLoadToken.cancelled=true;
   if(keepInterior)model?.dispose(true);
   else if(interiorSession){
     interiorSession.dispose();
@@ -213,6 +215,64 @@ function loadingFrame(){
     const fallback=setTimeout(finish,100);
     frame=requestAnimationFrame(finish);
   });
+}
+// Interior loading percentage. Stage values are monotonic: the bar only
+// moves forward within one entry, and 100 is set only after the first
+// frame has painted (see waitFirstFrame). Site loading hides the percent.
+const INTERIOR_STAGES={
+  photo:{enter:0,module:10,geometry:30,env:50,lighting:65,world:80,scene:100},
+  basic:{enter:0,module:10,geometry:40,world:75,scene:100},
+};
+const INTERIOR_STAGE_LABELS={
+  enter:'실내 모델을 불러오고 있습니다',module:'실내 모델을 불러오고 있습니다',
+  geometry:'세대 구조와 가구를 만들고 있습니다',env:'실사화 환경을 준비하고 있습니다',
+  lighting:'조명을 준비하고 있습니다',world:'창밖 풍경을 만들고 있습니다',
+  scene:'첫 화면을 그리고 있습니다',
+};
+let loadingPercentValue=-1;
+function setLoading(percent,label,reset=false){
+  if(reset)loadingPercentValue=-1;
+  const value=Math.max(0,Math.min(100,Math.round(percent)));
+  if(value<loadingPercentValue)return loadingPercentValue;
+  loadingPercentValue=value;
+  if(label)$('loadingLabel').textContent=label;
+  $('loadingPercent').hidden=false;
+  $('loadingPercent').textContent=value+'%';
+  const progress=$('loadingProgress');
+  progress.hidden=false;
+  progress.setAttribute('aria-valuenow',value);
+  progress.firstElementChild.style.width=value+'%';
+  return value;
+}
+function hideLoadingPercent(label){
+  loadingPercentValue=-1;
+  if(label)$('loadingLabel').textContent=label;
+  $('loadingPercent').hidden=true;
+  $('loadingProgress').hidden=true;
+  $('loadingProgress').setAttribute('aria-valuenow',0);
+  $('loadingProgress').firstElementChild.style.width='0%';
+}
+// Resolve after `frames` animation frames have painted (double rAF by
+// default), so a percentage update is visible before the next blocking
+// build chunk. Hidden documents and pagehide resolve immediately.
+const pendingPaints=new Set();
+function afterPaint(frames=2){
+  if(document.hidden)return Promise.resolve();
+  return new Promise(resolve=>{
+    let seen=0,frame=0;
+    const finish=()=>{cancelAnimationFrame(frame);clearTimeout(fallback);pendingPaints.delete(finish);resolve()};
+    const fallback=setTimeout(finish,120);
+    const tick=()=>{if(++seen>=frames)finish();else frame=requestAnimationFrame(tick)};
+    pendingPaints.add(finish);
+    frame=requestAnimationFrame(tick);
+  });
+}
+async function waitFirstFrame(currentModel,isCurrent){
+  if(document.hidden)return null;
+  const rendered=await currentModel.ready;
+  if(!rendered||!isCurrent())return false;
+  await afterPaint(2);
+  return isCurrent();
 }
 function sceneFailure(name,error){
   console.error(error);
@@ -248,13 +308,21 @@ function scheduleInteriorPreload(){
   if(window.requestIdleCallback)interiorPreloadIdle=requestIdleCallback(run,{timeout:2000});
   else interiorPreloadTimer=setTimeout(run,250);
 }
-window.addEventListener('pagehide',cancelInteriorPreload);
-window.addEventListener('pageshow',scheduleInteriorPreload);
-async function loadScene(name,init){
+window.addEventListener('pagehide',()=>{
+  cancelInteriorPreload();
+  for(const finish of [...pendingPaints])finish();
+});
+window.addEventListener('pageshow',e=>{
+  scheduleInteriorPreload();
+  if(e.persisted&&view!=='inside'&&!activeLoadToken)$('loading').hidden=true;
+});
+async function loadScene(name,init,stages=null){
   const id=++version,loading=$('loading');
-  const isCurrent=()=>id===version;
-  loading.querySelector('span').textContent=name==='site'
-    ?'3D 단지를 불러오고 있습니다':'실내 모델을 불러오고 있습니다';
+  const token={cancelled:false,id};
+  activeLoadToken=token;
+  const isCurrent=()=>id===version&&!token.cancelled;
+  if(name==='interior'&&stages)setLoading(stages.enter,INTERIOR_STAGE_LABELS.enter,true);
+  else hideLoadingPercent(name==='site'?'3D 단지를 불러오고 있습니다':'실내 모델을 불러오고 있습니다');
   loading.hidden=false;
   if(name==='interior'){startPerf('enter');preloadInterior(true)}
   else{cancelInteriorPreload();siteLoads++;wolamBoot.preload(name)}
@@ -262,13 +330,18 @@ async function loadScene(name,init){
     const scene=name==='site'?import('./site.js'):import('./interior.js');
     const [mod]=await Promise.all([scene,loadingFrame()]);
     perfMark('module-loaded');
+    if(name==='interior'&&stages&&isCurrent()){
+      setLoading(stages.module,INTERIOR_STAGE_LABELS.module);
+      await afterPaint(2);
+    }
     if(isCurrent()){
       mod.configureTerrain(lowerRoad);
-      await init(mod,isCurrent);
+      await init(mod,isCurrent,token);
     }
   }catch(error){
     if(isCurrent())sceneFailure(name,error);
   }finally{
+    if(activeLoadToken===token)activeLoadToken=null;
     if(name==='site'){siteLoads=Math.max(0,siteLoads-1);scheduleInteriorPreload()}
     if(isCurrent())loading.hidden=true;
   }
@@ -456,19 +529,23 @@ function setNight(value){
   model?.setNight(night);
   setTool('light',night?'sun':'moon',night,night?'낮 조명':'저녁 조명');
 }
-function buildInterior(start, previousView, wasOverview=false){
+async function buildInterior(start, previousView, wasOverview=false, hooks=null){
   const selected=selectedHome();
   const sample={'55A1':[306,1001],'55A2':[301,1001],'55A-H':[306,1001],'55B1':[306,1002],'55B2':[301,1003]}[type];
   const photo=renderControls.mode==='photo';
   const container=$('interior');
   interiorSession??=interiorModule.createInteriorSession(container,{photo});
-  model=interiorModule.createInterior(container,{
+  const settings={
     type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],
     onRoomChange:activeRoom,mirrored:flipped(),options,motion,photo,lowerRoad,
     quality:renderControls.quality,onPerformance:renderControls.onPerformance,
     initialFurniture:furniture,initialFan:fan,initialNight:night,
     initialSun:tour.getSun(),initialRoom:start
-  },interiorSession);
+  };
+  model=hooks
+    ?await interiorModule.createInteriorAsync(container,settings,interiorSession,hooks)
+    :interiorModule.createInterior(container,settings,interiorSession);
+  if(!model)return null;
   perfMark('built');
   renderControls.sync();
   $('rooms').innerHTML=model.rooms.map(({name})=>{
@@ -484,6 +561,7 @@ function buildInterior(start, previousView, wasOverview=false){
     model.setOverview(true);
     overviewUI(true);
   }
+  return model;
 }
 function rebuildInterior(start){
   const previousView=start?null:model.getView?.();
@@ -491,11 +569,8 @@ function rebuildInterior(start){
   model.dispose(true);
   model=null;
   renderControls.resetMetrics();
-  try{
-    buildInterior(start||room,previousView,wasOverview);
-  }catch(error){
-    sceneFailure('interior',error);
-  }
+  buildInterior(start||room,previousView,wasOverview)
+    .catch(error=>sceneFailure('interior',error));
 }
 let openSharedSolar=false;
 function enter(start){
@@ -507,17 +582,36 @@ function enter(start){
   $('indoorName').innerHTML=(selected?unitName():'대표 세대')+' <span>'+type+'</span>'+icon('chevron-down',16);
   $('rooms').replaceChildren();$('minimap').replaceChildren();
   $('planImg').replaceChildren();
-  loadScene('interior',async mod=>{
+  const stages=renderControls.mode==='photo'?INTERIOR_STAGES.photo:INTERIOR_STAGES.basic;
+  loadScene('interior',async (mod,isCurrent,token)=>{
     interiorModule=mod;
-    buildInterior(start);
+    const built=await buildInterior(start,null,false,{
+      token,
+      shouldCancel:()=>token.cancelled||!isCurrent(),
+      afterPaint:()=>afterPaint(2),
+      onStage(stage){
+        // 'scene' completes at 100 only after the first frame paints.
+        if(stage!=='scene'&&stages[stage]!=null)
+          setLoading(stages[stage],INTERIOR_STAGE_LABELS[stage]);
+        else if(stage==='scene')
+          $('loadingLabel').textContent=INTERIOR_STAGE_LABELS.scene;
+      },
+    });
+    if(!built||!isCurrent())return;
     // Keep the loading indicator until the first frame is on screen;
     // when hidden, rAF does not fire, so do not wait for it.
-    if(!document.hidden)await model.ready;
-    if(openSharedSolar){
+    const painted=await waitFirstFrame(model,isCurrent);
+    if(painted===false&&isCurrent())
+      throw new Error('interior first frame failed');
+    if(painted&&isCurrent()){
+      setLoading(stages.scene,INTERIOR_STAGE_LABELS.scene);
+      await afterPaint(2);
+    }
+    if(openSharedSolar&&isCurrent()){
       openSharedSolar=false;
       $('sunTab').click();
     }
-  });
+  },stages);
 }
 clicked('back',()=>navigate(lastPage));
 clicked('indoorName',()=>navigate('plan'));
