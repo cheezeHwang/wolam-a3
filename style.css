@@ -551,10 +551,10 @@ body.immersive{--head:0px}
 }
 
 .finder-entry{display:flex;align-items:center;gap:12px}
-.render-choice,.render-quality{display:flex;align-items:center;gap:2px;padding:3px;background:#edf4ef;border-radius:10px;white-space:nowrap}
-.render-choice button,.render-quality button{min-height:34px;padding:0 9px;color:#53655d;font-size:13px;font-weight:680;border-radius:7px;gap:5px}
-.render-choice button[aria-pressed=true],.render-quality button[aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 4px #174e3821}
-.render-choice button:hover,.render-quality button:hover{color:var(--teal)}
+.render-quality{display:flex;align-items:center;gap:2px;padding:3px;background:#edf4ef;border-radius:10px;white-space:nowrap}
+.render-quality button{min-height:34px;padding:0 9px;color:#53655d;font-size:13px;font-weight:680;border-radius:7px;gap:5px}
+.render-quality button[aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 4px #174e3821}
+.render-quality button:hover{color:var(--teal)}
 #finder{width:min(1120px,calc(100% - 2 * var(--pad)));gap:clamp(11px,1.7vw,25px)}
 #finder .heading{padding-right:clamp(9px,1.7vw,24px)}
 #finder .go{padding-inline:clamp(12px,1.6vw,25px);gap:9px}
@@ -580,21 +580,19 @@ body.clean-tour{--head:0px}
 @media(max-width:790px) and (min-height:471px){
   #finder{width:calc(100% - 28px);gap:10px}
   .finder-entry{gap:7px}
-  .finder-entry .render-choice button{padding-inline:7px;font-size:12px}
   .render-toolbar{top:calc(var(--pad) + 49px);left:var(--pad);transform:none}
   .render-panel{left:0;transform:none}
 }
 @media(max-width:390px) and (min-height:471px){
   .finder-entry .go{font-size:14px;gap:4px}
   .finder-entry .go svg{width:16px}
-  .finder-entry .render-choice button{padding-inline:5px;font-size:11px}
 }
 @media(orientation:landscape) and (max-height:470px){
   header{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
   #home{--pad:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}
   #flightHud{--base:max(14px,env(safe-area-inset-bottom));--edge:max(15px,var(--pad))}
   .render-bar{padding:3px}
-  .render-choice button,.render-quality button{min-height:27px}
+  .render-quality button{min-height:27px}
   .render-bar>button{height:31px;width:31px}
 }
 @media(orientation:landscape) and (max-height:470px) and (max-width:620px){

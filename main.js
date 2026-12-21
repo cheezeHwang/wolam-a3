@@ -221,7 +221,6 @@ function loadingFrame(){
 // frame has painted (see waitFirstFrame). Site loading hides the percent.
 const INTERIOR_STAGES={
   photo:{enter:0,module:10,geometry:30,env:50,lighting:65,world:80,scene:100},
-  basic:{enter:0,module:10,geometry:40,world:75,scene:100},
 };
 const INTERIOR_STAGE_LABELS={
   enter:'실내 모델을 불러오고 있습니다',module:'실내 모델을 불러오고 있습니다',
@@ -532,7 +531,7 @@ function setNight(value){
 async function buildInterior(start, previousView, wasOverview=false, hooks=null){
   const selected=selectedHome();
   const sample={'55A1':[306,1001],'55A2':[301,1001],'55A-H':[306,1001],'55B1':[306,1002],'55B2':[301,1003]}[type];
-  const photo=renderControls.mode==='photo';
+  const photo=true; // 실사화 고정 (3D 토글 제거)
   const container=$('interior');
   interiorSession??=interiorModule.createInteriorSession(container,{photo});
   const settings={
@@ -582,7 +581,7 @@ function enter(start){
   $('indoorName').innerHTML=(selected?unitName():'대표 세대')+' <span>'+type+'</span>'+icon('chevron-down',16);
   $('rooms').replaceChildren();$('minimap').replaceChildren();
   $('planImg').replaceChildren();
-  const stages=renderControls.mode==='photo'?INTERIOR_STAGES.photo:INTERIOR_STAGES.basic;
+  const stages=INTERIOR_STAGES.photo;
   loadScene('interior',async (mod,isCurrent,token)=>{
     interiorModule=mod;
     const built=await buildInterior(start,null,false,{
@@ -688,7 +687,7 @@ function sharedLink(){
     siteLink();
     return;
   }
-  renderControls.setMode('photo',{persist:false,notify:false});
+  renderControls.lockPhotoMode();
   if(hash==='#sun'){
     dong=307;floor=15;line=1;sync();
     openSharedSolar=true;
