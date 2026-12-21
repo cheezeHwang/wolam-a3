@@ -83,3 +83,7 @@
 ## 2026-12-21 도면 원본 전파 후 재검수·배포본 재생성
 
 도면 원본을 AI 팀 내 공유 허용(GitHub·배포본 포함 금지)으로 규칙을 개정하고, GPT(6.2 Sol High) 전체 재검수와 Gemini(Helium High) 수정 스펙을 받아 로컬 재확인 후 적용했다. B 거실 마감면 유효폭 3,650mm, B 소파 약 2,120mm, 3D 가구 scale=1, A 침실1 창호 -100mm, 우물천장 깊이 A 2,270/B 2,170mm, 실사화/3D 카메라 통일을 반영했다. 창턱안·아일랜드 원복·발코니 -30 경계는 근거 부족으로 미적용이다. 배포본(modules/ 분할 빌드, preview.html, wolam-a3.html 3,416,963 bytes, wolam-a3.zip 80개 파일)을 재생성했고, 소스 JS 65개·번들 문법, 반사 심볼 잔존 0건, 로컬 서버 200 응답, 도면 PDF/이미지 미포함을 확인했다. 실기기 육안·성능 확인은 남아 있다.
+
+## 2026-12-21 Gemini 패치 기계 적용·배포본 재생성
+
+Gemini(메인 개발자)가 작성한 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js에 B 후면 깊이 상수(bRear: B1 6,465/B2 6,310mm)와 거실 구조·마감면 상수(좌측 구조 8.72, 마감 +15mm, 마감 유효폭 3,650mm, 우측 구조 +12mm)를 도입해 footprint·후면 벽·우물천장 중심을 상수 기준으로 교체했고, living.js 소파벽(12.397)·reveal, decor.js 3D 라운지 bounds(8.735–12.397), photo-lounge.js 좌우 경계·centerX·sofaBack(12.385)·소파 AABB 측정(updateMatrixWorld 후 precise setFromObject)을 패치대로 반영했다. 검증: 소스 JS 67개 문법 통과, 반사 심볼 잔존 0건(소스·배포본), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-G7N533BQ, interior-SNJ52NQA, site-52BGAQ2A, chunk 3개)와 preview.html, wolam-a3.html 3,417,675 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함 확인). GitHub 푸시는 메인 에이전트가 수행한다.

@@ -26,7 +26,8 @@ export function buildUnit(c) {
   wet.push([B?f.left-.50:pantry.large?pantry.face:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
   wet.push(...(B?[[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
-  const footprintRects=B?[[0,width,0,6.31],[12.6,width,6.31,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
+  const bRear=variant?6.31:6.465, bLivingLeftStruct=8.72, bLivingLeftFinish=bLivingLeftStruct+.015, bLivingRightFinish=bLivingLeftFinish+3.65, bLivingRightStruct=bLivingRightFinish+.012;
+  const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
   for(const r of footprintRects){
     const breaks=(axis,end)=>[r[axis],...new Set(wet.flatMap(q=>[q[axis],q[axis+1]]).filter(n=>n>r[axis]&&n<r[end])),r[end]].sort((a,b)=>a-b);
     const xs=breaks(0,1), zs=breaks(2,3);
@@ -91,7 +92,7 @@ export function buildUnit(c) {
     glazing(false,a,b,frontT/2,frontT,low,low===1?2.2:high,'front',frontPanes[i]);prev=b;
   }
   rect(prev,width,0,frontT);
-  rect(0,.10,0,B?6.31:8.14);
+  rect(0,.10,0,B?bRear:8.14);
   const cross=B?3.37:3.45, cuts=B?[3.5,6.36,8.62]:[7.3,9.86,12.72];
   along(3.5,frontT,B?4.55:4.36, .20,[[B?3.99:3.76,1]]);
   if(B)along(8.62,frontT,cross+.06,.20);
@@ -117,14 +118,14 @@ export function buildUnit(c) {
   const xl=B?4.34:9.19, xr=B?7.06:10.97;
   rect(xl,dl,pantry.rear,f.doorZ,pantry.level);
   rect(dr,xr,pantry.rear,f.doorZ,pantry.level);
-  rect(xl,xr,f.doorZ+.055,B?6.31:6.17,pantry.level);
+  rect(xl,xr,f.doorZ+.055,B?bRear:6.17,pantry.level);
   const sx=B?xl:f.right;
   rect(sx,sx+f.shoeDepth,pantry.hall,f.shoeZ-f.shoeWidth/2);
   if(B){
-    rect(0,3.58,6.11,6.31);rect(3.41,4.34,4.47,6.31);
-    rect(7.06,7.2,6.11,6.31);
-    rect(7.13,12.72,6.11,6.31);rect(9.4,10.18,4.5,6.11);
-    rect(12.37,12.55,.12,2.58); // B living clear width 3,650 (elev. p.139/183, ceiling p.147/191); front chain 3,600 (plan p.132/176)
+    rect(0,3.58,6.11,bRear);rect(3.41,4.34,4.47,bRear);
+    rect(7.06,7.2,6.11,bRear);
+    rect(7.13,12.72,6.11,bRear);rect(9.4,10.18,4.5,6.11);
+    rect(bLivingRightStruct,bLivingRightStruct+.18,.12,2.58); // B living clear width 3,650 (elev. p.139/183, ceiling p.147/191); front chain 3,600 (plan p.132/176)
     rect(13.59,14.45,1.72,2.48);
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
     rect(14.45,width,0,3.76);
@@ -175,7 +176,7 @@ export function buildUnit(c) {
     rect(B?pantry.face:pantry.right,B?pantry.left:pantry.face,pantry.front,pantry.frameStart,pantry.level);
   }
   // The recessed living-room ceiling is 100 mm above the 2,300 mm main plane.
-  const tx=B?10.545:5.40, tz=B?1.945:2.0, tw=B?2.45:2.4, td=variant?(B?2.22:2.27):(B?2.17:2.22); // recess depth A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147)
+  const tx=B?(bLivingLeftFinish+bLivingRightFinish)/2:5.40, tz=B?1.945:2.0, tw=B?2.45:2.4, td=variant?(B?2.22:2.27):(B?2.17:2.22); // recess depth A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147)
   const cap=(l,r,f,b,h=2.3)=>box(r-l,.105,b-f,(l+r)/2,h+.0525,(f+b)/2,M.white,ceiling,true);
   if(o.lighting==='direct'){
     cap(0,width,0,depth);

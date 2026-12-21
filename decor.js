@@ -43,7 +43,7 @@ export function displayFurniture(c,obstacles,fittings){
   function bounds(left,right,x0,x1,end,anchorRight=false){
     return {sx:1,sz:1,ox:anchorRight?x1-right:x0-left,oz:frontT+4.18};
   }
-  const lounge=B?bounds(1.66,4.61,8.72,12.37,3.29,true):bounds(-2.53,.68,3.60,7.20,3.37,true);
+  const lounge=B?bounds(1.66,4.61,8.735,12.397,3.29,true):bounds(-2.53,.68,3.60,7.20,3.37,true);
   const master=bounds(-5.595,cuts[0]-.075,.11,3.40,3.27);
   const study=B?bounds(-2.655,-.495,3.60,6.30,3.31):bounds(.835,3.015,7.40,9.80,3.39);
   const nursery=B?bounds(-.345,1.505,6.42,8.52,3.31):bounds(3.165,5.595,9.92,12.61,3.39);
