@@ -10,6 +10,9 @@ import {buildBlocks} from './world.js';
 
 export function createSite(container, {dong, onSelect, onProject, pose, view, motion=true} = {}) {
   const scene = new THREE.Scene();
+  // The district stays in world coordinates while the camera and the separate
+  // traffic scene move. Keep the identity transform from invalidating its tree.
+  scene.matrixAutoUpdate=false;
   scene.background = new THREE.Color(0xadc6b6);
   scene.fog = new THREE.FogExp2(0xb5c7b2, .00025);
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});

@@ -1,17 +1,23 @@
+import { fixtureMaterials, tiledFloor } from './fixture-materials.js';
+import { detailLaundry, pantryDetails } from './service-detail.js';
+import { balconyDatumB } from './datum.js';
+
 // Fixed fittings from the unit drawings. Coordinates are measured from the front-left corner.
 export function addEntry(ctx) {
-  const {THREE, box, cylinder, sphere, mat, M, furniture, blocker, isB, pantry} = ctx;
-  const enamel = mat(0xe5e4db, .45);
+  const {THREE, box, cylinder, sphere, upholstered, mat, M, furniture, blocker, isB, pantry, photo} = ctx;
+  const finishes = photo ? fixtureMaterials(ctx) : null;
+  const enamel = finishes?.white ?? mat(0xe5e4db, .45);
   const oak = M.oak || mat(0xbca58a);
   const closed = mat(0xe3ded4, .57);
   const liner = mat(0xf1ebe0, .88);
   const dark = mat(0x333738, .61);
-  const chrome = mat(0xaeb2b2, .3, .64);
+  const chrome = finishes?.chrome ?? mat(0xaeb2b2, .3, .64);
   const doorSteel = mat(0x918b80, .48, .35);
   const gasket = mat(0x34302d);
   const display = mat(0x202b30, .23);
   const bin = mat(0xaeaa9c);
   const amber = mat(0xc08760);
+  const stageRack = photo ? pantryDetails(ctx) : null;
 
   const place = (x, z, angle = 0) => {
     const group = new THREE.Group();
@@ -19,6 +25,20 @@ export function addEntry(ctx) {
     group.rotation.y = angle;
     furniture.add(group);
     return {
+      group,
+      round: (w,h,d,px,y,pz,m,radius) => {
+        const part = upholstered(w,h,d,px,y,pz,m,radius);
+        group.add(part);
+        return part;
+      },
+      torus: (r,t,px,y,pz,m) => {
+        const part = new THREE.Mesh(new THREE.TorusGeometry(r,t,7,48),m);
+        part.position.set(px,y,pz);
+        part.castShadow=true;
+        part.receiveShadow=true;
+        group.add(part);
+        return part;
+      },
       box: (w,h,d,px,y,pz,m) => box(w,h,d,px,y,pz,m,group),
       ball: (px,y,pz,rx,ry,rz,m) => sphere(px,y,pz,rx,ry,rz,m,group),
       disc: (radius, depth, px, y, pz, m) => {
@@ -55,20 +75,34 @@ export function addEntry(ctx) {
   // Continue the 600 mm porcelain modules through the lowered entry finish.
   const grout=mat(0xbab3a8);
   const floorLeft=isB||pantry.large?f.left:pantry.left, floorRight=isB?pantry.right:f.right;
-  for(let x=pantry.face+dir*.02;x>floorLeft&&x<floorRight;x+=dir*.60){
-    box(.003,.001,pantry.rear-f.step,x,level+.0003,(pantry.rear+f.step)/2,grout,furniture,false);
+  if(photo){
+    tiledFloor(ctx,finishes.stone.foyer,.60,f.left,f.right,hall,hall+.30,0);
+    tiledFloor(ctx,finishes.stone.foyer,.60,isB ? f.left-.15 : pantry.face,
+      isB ? pantry.face : f.right+.15,f.step,f.doorZ+.07,level);
+    if(!pantry.large)tiledFloor(ctx,finishes.stone.foyer,.60,pantry.left,pantry.right,pantry.front,pantry.rear,level);
+  }else{
+    for(let x=pantry.face+dir*.02;x>floorLeft&&x<floorRight;x+=dir*.60){
+      box(.003,.001,pantry.rear-f.step,x,level+.0003,(pantry.rear+f.step)/2,grout,furniture,false);
+    }
+    for(let x=pantry.face-dir*.58;x>floorLeft&&x<floorRight;x-=dir*.60){
+      box(.003,.001,pantry.rear-pantry.front,x,level+.0003,(pantry.rear+pantry.front)/2,grout,furniture,false);
+    }
+    box(floorRight-floorLeft,.001,.003,(floorLeft+floorRight)/2,level+.0003,f.step+.60,grout,furniture,false);
   }
-  for(let x=pantry.face-dir*.58;x>floorLeft&&x<floorRight;x-=dir*.60){
-    box(.003,.001,pantry.rear-pantry.front,x,level+.0003,(pantry.rear+pantry.front)/2,grout,furniture,false);
-  }
-  box(floorRight-floorLeft,.001,.003,(floorLeft+floorRight)/2,level+.0003,f.step+.60,grout,furniture,false);
   const shoes=place(shoeX,shoeZ,-dir*Math.PI/2);
   blocker(shoeX,shoeZ,d,w);
   // Open plinth, 60 mm end fillers, three PET leaves, full centre mirror.
   const bottom=level+.25;
   high(shoes.box(w,2.30-bottom,d-.024,0,(2.30+bottom)/2,-.012,liner));
   shoes.box(w,.018,d,0,bottom+.009,0,liner);
-  shoes.box(w,bottom-level,.02,0,level+(bottom-level)/2,-.237,closed);
+  shoes.box(w,bottom-level,.02,0,level+(bottom-level)/2,-.237,photo ? dark : closed);
+  if(photo){
+    const strip = new THREE.MeshStandardMaterial({color:0xffedc9,emissive:0xffbd70,emissiveIntensity:1.6,roughness:.5});
+    shoes.box(w-.088,.006,.016,0,bottom-.009,.103,strip);
+    const bounce=new THREE.PointLight(0xffca8f,.55,.84,2);
+    bounce.position.set(0,bottom-.12,.28);
+    shoes.group.add(bounce);
+  }
   for(const side of [-1,1]){
     high(shoes.box(.06,1.98,.024,side*(w/2-.03),bottom+.99,.238,liner));
   }
@@ -78,7 +112,11 @@ export function addEntry(ctx) {
   for(const [i,width] of widths.entries()){
     const x=start+width/2;
     high(shoes.box(width-.004,1.976,.020,x,bottom+.99,.236,closed));
-    if(i===1)high(shoes.box(width-.006,1.974,.003,x,bottom+.99,.2475,M.mirror));
+    if(i===1){
+      if(photo)high(shoes.box(width-.006,1.974,.006,x,bottom+.99,.2475,finishes.trim));
+      const mirror=shoes.box(width-(photo?.019:.006),1.974-(photo?.013:0),.003,x,bottom+.99,photo?.252:.2475,M.mirror);
+      high(mirror);
+    }
     if(i===(isB?2:0)){
       for(const offset of [-.012,.012])shoes.box(.007,1.97,.012,start+(isB?0:width)+offset,bottom+.99,.252,chrome);
     }
@@ -100,7 +138,9 @@ export function addEntry(ctx) {
   // This illustrative three-track screen stacks on the cabinet side.
   const screen=[];
   if(ctx.options.entryDoor&&!ctx.accessible){
-    const trim=mat(0x635b50,.38,.4),track=hall+.066;
+    const trim=photo ? finishes.trim : mat(0x635b50,.38,.4),track=hall+.066;
+    const pane=photo ? new THREE.MeshPhysicalMaterial({color:0xe1ddd0,roughness:.56,
+      metalness:.05,opacity:.58,transparent:true,depthWrite:false}) : M.glass;
     const run=f.span-.05, panel=(run+.046)/3;
     for(const x of [f.left+.0125,f.right-.0125]){
       box(.025,2.30,.108,x,1.15,track,trim);
@@ -118,7 +158,7 @@ export function addEntry(ctx) {
         box(.023,2.226,.028,sign*(panel-.023)/2,1.122,0,trim,leaf);
         box(panel-.046,.037,.028,0,1.122+sign*1.0945,0,trim,leaf);
       }
-      box(panel-.046,2.152,.007,0,1.122,0,M.glass,leaf,false);
+      box(panel-.046,2.152,.007,0,1.122,0,pane,leaf,false);
       box(panel-.046,.016,.022,0,.35,0,trim,leaf);
       if(i===2)box(.019,.32,.072,-dir*(panel/2-.017),1.04,0,trim,leaf);
     }
@@ -176,7 +216,9 @@ export function addEntry(ctx) {
         const count=width>.75?2:1;
         for(let k=0;k<count;k++){
           const mid=(k+.5-count/2)*width/count;
-          if((i+k)%2===0){
+          if(photo){
+            stageRack(rack,width/count,depth,y,mid,i,k);
+          }else if((i+k)%2===0){
             const size=width/count*.71;
             rack.box(size,.18,depth*.75,mid,y+.10,0,i===0?bin:amber);
             rack.box(size+.012,.016,depth*.77,mid,y+.19,0,liner);
@@ -194,7 +236,7 @@ export function addEntry(ctx) {
     const centerX=across&&!pantry.large?center:(store.left+store.right)/2;
     const centerZ=across?(store.front+store.rear)/2:center;
     cylinder(.072,.072,.023,centerX,2.284,centerZ,M.light,ctx.ceiling);
-    const pantryLight=new THREE.PointLight(0xffefda,.33,1.83,1.7);
+    const pantryLight=new THREE.PointLight(0xffefda,photo ? 1.8 : .33,1.83,1.7);
     pantryLight.position.set(centerX,2.09,centerZ);
     ctx.ceiling.add(pantryLight);
 
@@ -224,19 +266,25 @@ export function addEntry(ctx) {
   const washerZ = isB ? .93 : 7.10;
   const washer = place(washerX,washerZ,-Math.PI/2);
   blocker(washerX,washerZ,.71,.63);
-  washer.box(.616,.854,.647,0,.444,0,enamel);
-  washer.box(.597,.806,.021,0,.444,.327,enamel);
-  washer.box(.610,.061,.628,0,.047,-.006,dark);
-  washer.box(.223,.026,.015,-.163,.781,.345,chrome);
-  washer.box(.174,.043,.015,.168,.791,.345,display);
-  washer.disc(.044,.019,.005,.781,.345,chrome);
-  washer.disc(.232,.027,0,.438,.343,gasket);
-  washer.disc(.209,.029,0,.438,.356,chrome);
-  washer.disc(.185,.018,0,.438,.376,display);
-  const washerWindow = mat(0x4e646c,.14,.42);
-  washer.ball(0,.441,.383,.16,.156,.018,washerWindow);
-  washer.ball(.009,.382,.394,.111,.049,.007,mat(0x71858a,.36));
-  washer.box(.018,.086,.010,.196,.445,.383,chrome);
+  const balconyB=isB?(ctx.balconyB??balconyDatumB()):null;
+  const washerLevel=isB?balconyB.levelAt(washerX,washerZ):-.075;
+  if(!photo){
+    const machineStart=washer.group.children.length;
+    washer.box(.616,.854,.647,0,.444,0,enamel);
+    washer.box(.597,.806,.021,0,.444,.327,enamel);
+    washer.box(.610,.061,.628,0,.047,-.006,dark);
+    washer.box(.223,.026,.015,-.163,.781,.345,chrome);
+    washer.box(.174,.043,.015,.168,.791,.345,display);
+    washer.disc(.044,.019,.005,.781,.345,chrome);
+    washer.disc(.232,.027,0,.438,.343,gasket);
+    washer.disc(.209,.029,0,.438,.356,chrome);
+    washer.disc(.185,.018,0,.438,.376,display);
+    const washerWindow = mat(0x4e646c,.14,.42);
+    washer.ball(0,.441,.383,.16,.156,.018,washerWindow);
+    washer.ball(.009,.382,.394,.111,.049,.007,mat(0x71858a,.36));
+    washer.box(.018,.086,.010,.196,.445,.383,chrome);
+    if(isB)for(const part of washer.group.children.slice(machineStart))part.position.y+=washerLevel;
+  }
   for (const x of [-.36,.36]) {
     high(washer.box(.024,1.04,.030,x,1.664,-.335,chrome));
     washer.box(.022,.048,.38,x,1.428,-.113,chrome);
@@ -250,8 +298,16 @@ export function addEntry(ctx) {
   for (let i=0;i<3;i++) {
     washer.box(.256,.023,.219,-.163,1.487+i*.023,-.075,i===1 ? oak : folded);
   }
-  washer.box(.13,.198,.12,.223,1.576,-.11,mat(0xb8c3b7));
-  washer.box(.066,.019,.072,.223,1.685,-.11,enamel);
+  if(photo){
+    washer.round(.118,.185,.100,.223,1.566,-.11,mat(0x98a699,.46),.025);
+    washer.round(.073,.019,.072,.223,1.665,-.11,enamel,.007);
+    washer.box(.072,.070,.001,.223,1.558,-.059,liner);
+    washer.round(.072,.151,.081,.355,1.551,-.14,mat(0xc6ad8d,.48),.009);
+    washer.round(.047,.021,.044,.355,1.630,-.14,mat(0x6a655b,.43),.004);
+  }else{
+    washer.box(.13,.198,.12,.223,1.576,-.11,mat(0xb8c3b7));
+    washer.box(.066,.019,.072,.223,1.685,-.11,enamel);
+  }
   for (const x of [-.14,.14]) {
     washer.disc(.023,.023,x,1.078,-.310,chrome);
     washer.box(.075,.015,.024,x,1.084,-.295,x<0 ? mat(0x43698d) : amber);
@@ -261,6 +317,23 @@ export function addEntry(ctx) {
   const condenserZ = isB ? 6.36 : 7.59;
   const unit = place(condenserX,condenserZ,isB ? -Math.PI/2 : Math.PI);
   blocker(condenserX,condenserZ,isB ? .43 : .95,isB ? .95 : .43);
+  if(photo){
+    const service=finishes.stone.service;
+    const {width,depth}=ctx;
+    if(isB){
+      for(const tile of balconyB.lowTiles)tiledFloor(ctx,service,.30,...tile,balconyB.lowLevel);
+      for(const tile of balconyB.highTiles)tiledFloor(ctx,service,.30,...tile,balconyB.highLevel);
+      const h=balconyB.highLevel-balconyB.lowLevel,y=(balconyB.highLevel+balconyB.lowLevel)/2;
+      for(const [x0,x1,z0,z1] of balconyB.trimRects)
+        box(x1-x0,h,z1-z0,(x0+x1)/2,y,(z0+z1)/2,finishes.trim,furniture,false);
+      tiledFloor(ctx,service,.30,12.80,width,5.53,depth,-.05);
+    }else{
+      tiledFloor(ctx,service,.30,6.91,9.19,6.04,8.14,-.075);
+      tiledFloor(ctx,service,.30,0,2.67,6.60,8.14,-.05);
+    }
+    detailLaundry(ctx,washer,unit,finishes,washerLevel,-.05);
+    return;
+  }
   for (const x of [-.33,.33]) unit.box(.092,.064,.44,x,.039,0,dark);
   unit.box(.936,.684,.421,0,.409,0,enamel);
   unit.box(.876,.617,.025,0,.412,.219,chrome);

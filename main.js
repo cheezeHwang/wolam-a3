@@ -5,10 +5,12 @@ import {icon} from './icons.js';
 import {setupPhoto} from './aerial.js';
 import {planSVG} from './plan.js';
 import {setupTourControls} from './controls.js';
+import {setupRenderControls} from './render-controls.js';
 
 const $=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const clicked=(id,fn)=>$(id).addEventListener('click',fn);
+const compactView=matchMedia('(max-width:790px), (orientation:landscape) and (max-height:470px)');
 all('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i,el.dataset.size));
 const buildings=Object.keys(units).map(Number);
 let saved={};
@@ -18,7 +20,7 @@ let [dong,floor,line]=unitType(saved.dong,saved.floor,saved.line)
 let view='home',mode='aerial',type,room='거실',lastPage='home',model=null,version=0;
 let representative=false;
 let motion=!matchMedia("(prefers-reduced-motion: reduce)").matches,auto=false,night=false,overview=false,fan=false,furniture=true;
-let interiorFactory, options;
+let interiorModule, interiorSession, options;
 const tour = setupTourControls({
   onOptions(next) {
     if(model && view==='inside' && options?.fridgeFinish!==next.fridgeFinish &&
@@ -34,19 +36,20 @@ const tour = setupTourControls({
     options = next;
     if(view==='plan'){drawPlan();return}
     if(model) {
+      if(next.merged && room==='침실3'){rebuildInterior('침실2');return}
       if(cabinetChanged && !overview && (next.fridgeStorage || room==="냉장고장")){rebuildInterior("냉장고장");return}
       const visitStorage=storageChanged&&(room.endsWith('팬트리')||(!overview&&next.pantry!=='basic'));
       rebuildInterior(visitStorage?(next.pantry!=='basic'?'복도 팬트리':'현관 팬트리'):null);
     }
   },
-  onSun(date, minutes, include) {
+  onSun(date, minutes, include, aperture) {
     if (night) setNight(false);
-    tour.updateSun(model?.setSun?.(date, minutes, include));
+    tour.updateSun(model?.setSun?.(date, minutes, include, aperture));
   },
   onLake() {
     if(overview)overviewUI(false);
     model?.viewLake();
-    if(innerWidth<=790)$('mini').classList.add('closed');
+    if(compactView.matches)setMiniClosed(true);
   },
   onRoom(name,lookUp,wall) {
     go(name);
@@ -55,6 +58,14 @@ const tour = setupTourControls({
       model.restoreView({...model.getView(),pitch:.38});
     }
   },
+});
+const renderControls=setupRenderControls({
+  onMode(){if(view==='inside'&&model)rebuildInterior();},
+  onQuality(value){model?.setQuality?.(value);},
+  getMotion:()=>motion,
+  onMotion:setMotion,
+  getModel:()=>view==='inside'?model:null,
+  closeTour:()=>tour.close(),
 });
 const house=()=>unitType(dong,floor,line);
 const number=()=>floor*100+line;
@@ -78,7 +89,7 @@ function closeLists(){
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.field'))closeLists()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'||e.key==='Tab')closeLists();
-  if(e.key==='Escape'&&tour.close({focus:true}))return;
+  if(e.key==='Escape'&&(renderControls.escape()||tour.close({focus:true})))return;
   if(e.key==='Escape'&&document.body.classList.contains('immersive'))toggleFullscreen();
 });
 function field(id,label,values,selected,format,update,formatOption=format){
@@ -108,8 +119,7 @@ function field(id,label,values,selected,format,update,formatOption=format){
   $('fields').append(div);
 }
 let lowerRoad=false;
-const sceneViews=['#a3','#garden','#drone'];
-const initialPlace=()=>sceneViews.includes(location.hash)?location.hash:'#a3';
+const initialPlace=()=>['#garden','#drone'].includes(location.hash)?location.hash:'#a3';
 const flying=()=>mode==='site'&&initialPlace()==='#drone';
 let mapPins=true,flightPins=false;
 function siteNotice(){
@@ -169,20 +179,171 @@ function project(points){
 }
 sync();
 const aerial=setupPhoto($('aerial'),$('picture'),project);
-function stop(){version++;model?.dispose();model=null;$('loading').hidden=true}
-async function loadScene(name,init){
-  const id=++version;$("loading").hidden=false;
-  try{
-    const mod=name==='site'?await import('./site.js'):await import('./interior.js');
-    if(id===version){mod.configureTerrain(lowerRoad);init(mod)}
-  }catch(error){
-    console.error(error);
-    $(name).replaceChildren();
-    if(id===version){
-      if(name==='site')switchMode('aerial');else navigate('plan');
-      toast('3D 화면을 열 수 없습니다. WebGL을 지원하는 브라우저에서 하드웨어 가속을 켜 주세요.');
+let activeLoadToken=null;
+function stop(keepInterior=false){
+  version++;
+  if(activeLoadToken)activeLoadToken.cancelled=true;
+  if(keepInterior)model?.dispose(true);
+  else if(interiorSession){
+    interiorSession.dispose();
+    interiorSession=null;
+  }else model?.dispose();
+  model=null;
+  $('loading').hidden=true;
+}
+// Photo-entry perf marks (shared with interior.js via window.__wolamPerf).
+function startPerf(name){
+  const perf=window.__wolamPerf={marks:{},start:performance.now()};
+  perf.marks[name]=0;
+  return perf;
+}
+function perfMark(name){
+  const perf=window.__wolamPerf;
+  if(perf)perf.marks[name]=Math.round((performance.now()-perf.start)*10)/10;
+}
+function loadingFrame(){
+  if(document.hidden)return Promise.resolve();
+  // One rAF is enough for the loading indicator to paint before the
+  // synchronous scene build blocks the main thread.
+  return new Promise(resolve=>{
+    let frame;
+    function finish(){
+      cancelAnimationFrame(frame);
+      clearTimeout(fallback);
+      resolve();
     }
-  }finally{if(id===version)$('loading').hidden=true}
+    const fallback=setTimeout(finish,100);
+    frame=requestAnimationFrame(finish);
+  });
+}
+// Interior loading percentage. Stage values are monotonic: the bar only
+// moves forward within one entry, and 100 is set only after the first
+// frame has painted (see waitFirstFrame). Site loading hides the percent.
+const INTERIOR_STAGES={
+  photo:{enter:0,module:10,geometry:30,env:50,lighting:65,world:80,scene:100},
+};
+const INTERIOR_STAGE_LABELS={
+  enter:'실내 모델을 불러오고 있습니다',module:'실내 모델을 불러오고 있습니다',
+  geometry:'세대 구조와 가구를 만들고 있습니다',env:'실사화 환경을 준비하고 있습니다',
+  lighting:'조명을 준비하고 있습니다',world:'창밖 풍경을 만들고 있습니다',
+  scene:'첫 화면을 그리고 있습니다',
+};
+let loadingPercentValue=-1;
+function setLoading(percent,label,reset=false){
+  if(reset)loadingPercentValue=-1;
+  const value=Math.max(0,Math.min(100,Math.round(percent)));
+  if(value<loadingPercentValue)return loadingPercentValue;
+  loadingPercentValue=value;
+  if(label)$('loadingLabel').textContent=label;
+  $('loadingPercent').hidden=false;
+  $('loadingPercent').textContent=value+'%';
+  const progress=$('loadingProgress');
+  progress.hidden=false;
+  progress.setAttribute('aria-valuenow',value);
+  progress.firstElementChild.style.width=value+'%';
+  return value;
+}
+function hideLoadingPercent(label){
+  loadingPercentValue=-1;
+  if(label)$('loadingLabel').textContent=label;
+  $('loadingPercent').hidden=true;
+  $('loadingProgress').hidden=true;
+  $('loadingProgress').setAttribute('aria-valuenow',0);
+  $('loadingProgress').firstElementChild.style.width='0%';
+}
+// Resolve after `frames` animation frames have painted (double rAF by
+// default), so a percentage update is visible before the next blocking
+// build chunk. Hidden documents and pagehide resolve immediately.
+const pendingPaints=new Set();
+function afterPaint(frames=2){
+  if(document.hidden)return Promise.resolve();
+  return new Promise(resolve=>{
+    let seen=0,frame=0;
+    const finish=()=>{cancelAnimationFrame(frame);clearTimeout(fallback);pendingPaints.delete(finish);resolve()};
+    const fallback=setTimeout(finish,120);
+    const tick=()=>{if(++seen>=frames)finish();else frame=requestAnimationFrame(tick)};
+    pendingPaints.add(finish);
+    frame=requestAnimationFrame(tick);
+  });
+}
+async function waitFirstFrame(currentModel,isCurrent){
+  if(document.hidden)return null;
+  const rendered=await currentModel.ready;
+  if(!rendered||!isCurrent())return false;
+  await afterPaint(2);
+  return isCurrent();
+}
+function sceneFailure(name,error){
+  console.error(error);
+  $(name).replaceChildren();
+  if(name==='site')switchMode('aerial');else navigate('plan');
+  toast('3D 화면을 열 수 없습니다. WebGL을 지원하는 브라우저에서 하드웨어 가속을 켜 주세요.');
+}
+// Interior preload scheduler: warm the interior module graph during idle
+// time (or on entry-button intent) so entering the photorealistic page
+// does not pay the full download/parse cost on the click. Behavior,
+// features and quality are unchanged; wolamBoot dedupes the links.
+let interiorPreloadDone=false,interiorPreloadIdle=0,interiorPreloadTimer=0,siteLoads=0;
+function cancelInteriorPreload(){
+  if(interiorPreloadIdle&&window.cancelIdleCallback)cancelIdleCallback(interiorPreloadIdle);
+  interiorPreloadIdle=0;
+  clearTimeout(interiorPreloadTimer);interiorPreloadTimer=0;
+}
+function preloadInterior(force=false){
+  if(interiorPreloadDone||interiorModule)return;
+  if(!force&&siteLoads>0){scheduleInteriorPreload();return}
+  cancelInteriorPreload();
+  wolamBoot.preload('interior',force);
+  interiorPreloadDone=true;
+}
+function scheduleInteriorPreload(){
+  if(interiorPreloadDone||interiorModule||interiorPreloadIdle||interiorPreloadTimer)return;
+  const run=()=>{
+    interiorPreloadIdle=0;interiorPreloadTimer=0;
+    if(document.hidden||view==='inside')return;
+    if(siteLoads>0){scheduleInteriorPreload();return}
+    preloadInterior();
+  };
+  if(window.requestIdleCallback)interiorPreloadIdle=requestIdleCallback(run,{timeout:2000});
+  else interiorPreloadTimer=setTimeout(run,250);
+}
+window.addEventListener('pagehide',()=>{
+  cancelInteriorPreload();
+  for(const finish of [...pendingPaints])finish();
+});
+window.addEventListener('pageshow',e=>{
+  scheduleInteriorPreload();
+  if(e.persisted&&view!=='inside'&&!activeLoadToken)$('loading').hidden=true;
+});
+async function loadScene(name,init,stages=null){
+  const id=++version,loading=$('loading');
+  const token={cancelled:false,id};
+  activeLoadToken=token;
+  const isCurrent=()=>id===version&&!token.cancelled;
+  if(name==='interior'&&stages)setLoading(stages.enter,INTERIOR_STAGE_LABELS.enter,true);
+  else hideLoadingPercent(name==='site'?'3D 단지를 불러오고 있습니다':'실내 모델을 불러오고 있습니다');
+  loading.hidden=false;
+  if(name==='interior'){startPerf('enter');preloadInterior(true)}
+  else{cancelInteriorPreload();siteLoads++;wolamBoot.preload(name)}
+  try{
+    const scene=name==='site'?import('./site.js'):import('./interior.js');
+    const [mod]=await Promise.all([scene,loadingFrame()]);
+    perfMark('module-loaded');
+    if(name==='interior'&&stages&&isCurrent()){
+      setLoading(stages.module,INTERIOR_STAGE_LABELS.module);
+      await afterPaint(2);
+    }
+    if(isCurrent()){
+      mod.configureTerrain(lowerRoad);
+      await init(mod,isCurrent,token);
+    }
+  }catch(error){
+    if(isCurrent())sceneFailure(name,error);
+  }finally{
+    if(activeLoadToken===token)activeLoadToken=null;
+    if(name==='site'){siteLoads=Math.max(0,siteLoads-1);scheduleInteriorPreload()}
+    if(isCurrent())loading.hidden=true;
+  }
 }
 function setAuto(enabled){
   auto=enabled;
@@ -196,6 +357,12 @@ function pinState(){
 }
 function motionState(){
   setTool('motion',motion?'pause':'play',!motion,motion?'보행자와 차량 일시 정지':'보행자와 차량 재생');
+}
+function setMotion(value){
+  motion=value;
+  model?.setMotion?.(motion);
+  motionState();
+  renderControls.sync();
 }
 function setPlaceUI(){
   const enabled=mode==='site',drone=flying(),top=enabled&&initialPlace()==='#garden';
@@ -237,7 +404,7 @@ all('[data-mode]').forEach(el=>el.onclick=()=>{
   }
 });
 clicked('motion',()=>{
-  motion=!motion;motionState();model?.setMotion?.(motion);
+  setMotion(!motion);
   toast(motion?'보행자와 차량이 움직입니다.':'보행자와 차량의 움직임을 멈췄습니다.');
 });
 clicked('topView',()=>choosePlace(initialPlace()==='#garden'?'#a3':'#garden'));
@@ -253,7 +420,7 @@ function navigate(page,start='거실'){
   if(!['home','plan','inside'].includes(page))page='home';
   if(page==='inside'&&view!=='inside')lastPage=view;
   if(page==='home'||view==='home')selectHomeType();
-  stop();closeLists();tour.close();view=page;
+  stop(view==='inside'&&page==='inside');closeLists();tour.close();renderControls.setHidden(false);renderControls.resetMetrics();view=page;
   all('main>section').forEach(el=>el.hidden=el.id!==page);
   all('[data-nav]').forEach(el=>toggle(el,el.dataset.nav===page));
   if(page==='home'){switchMode(mode)}
@@ -275,6 +442,7 @@ function movePlan(factor=1){
 function resetPlan(){scale=1;movePlan()}
 const flipped=()=>selectedHome()&&isMirrored(dong,line);
 function renderPlan(){
+  preloadInterior();
   resetPlan();
   $('types').innerHTML=Object.keys(areas).map(t=>'<button class="'+(t===type?'active':'')+'" aria-pressed="'+(t===type)+'" data-type="'+t+'">'+t+'</button>').join('');
   all('[data-type]').forEach(el=>el.onclick=()=>{
@@ -324,8 +492,19 @@ function overviewUI(value){
   overview=value;setTool('overview',overview?'footprints':'box',overview,overview?'실내로 돌아가기':'세대 전체 보기');
   document.querySelector('.tour-note').textContent=value?'드래그로 회전 · 바닥을 눌러 실내로 이동':'드래그로 시선 회전 · 바닥을 누르거나 방향키로 이동';
 }
+let miniFrame=0, miniName=null;
 function drawMini(name){
-  $('minimap').innerHTML=planSVG(type,name==='냉장고장'?'주방':name,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+  // Defer the minimap SVG build off the photo-entry critical path and
+  // coalesce rapid room changes into one draw.
+  miniName=name;
+  if(miniFrame)return;
+  const draw=()=>{
+    miniFrame=0;
+    if(miniName==null)return;
+    const target=miniName;miniName=null;
+    $('minimap').innerHTML=planSVG(type,target==='냉장고장'?'주방':target,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+  };
+  miniFrame=document.hidden?setTimeout(draw,50):requestAnimationFrame(draw);
 }
 function activeRoom(name){
   room=name;
@@ -336,60 +515,115 @@ function activeRoom(name){
     if(active)el.scrollIntoView({block:'nearest',inline:'nearest'});
   });
 }
+function setMiniClosed(closed){
+  $('mini').classList.toggle('closed',closed);
+  $('collapse').setAttribute('aria-expanded',String(!closed));
+}
 function go(name){
   if(overview){model?.setOverview(false);overviewUI(false)}
-  model?.go(name);if(innerWidth<=790)$('mini').classList.add('closed');
+  model?.go(name);if(compactView.matches)setMiniClosed(true);
 }
 function setNight(value){
   night=value;
   model?.setNight(night);
   setTool('light',night?'sun':'moon',night,night?'낮 조명':'저녁 조명');
 }
-function buildInterior(start, previousView, wasOverview=false){
+async function buildInterior(start, previousView, wasOverview=false, hooks=null){
   const selected=selectedHome();
   const sample={'55A1':[306,1001],'55A2':[301,1001],'55A-H':[306,1001],'55B1':[306,1002],'55B2':[301,1003]}[type];
-  model=interiorFactory($('interior'),{type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],onRoomChange:activeRoom,mirrored:flipped(),options});
-  $('rooms').innerHTML=model.rooms.map(({name})=>'<button data-place="'+name+'">'+(name==='발코니'?'세탁실':name)+'</button>').join('');
+  const photo=true; // 실사화 고정 (3D 토글 제거)
+  const container=$('interior');
+  interiorSession??=interiorModule.createInteriorSession(container,{photo});
+  const settings={
+    type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],
+    onRoomChange:activeRoom,mirrored:flipped(),options,motion,photo,lowerRoad,
+    quality:renderControls.quality,onPerformance:renderControls.onPerformance,
+    initialFurniture:furniture,initialFan:fan,initialNight:night,
+    initialSun:tour.getSun(),initialRoom:start
+  };
+  model=hooks
+    ?await interiorModule.createInteriorAsync(container,settings,interiorSession,hooks)
+    :interiorModule.createInterior(container,settings,interiorSession);
+  if(!model)return null;
+  perfMark('built');
+  renderControls.sync();
+  $('rooms').innerHTML=model.rooms.map(({name})=>{
+    const label=name==='발코니'?'세탁실':options.merged&&name==='침실2'?'침실2·3':name;
+    return '<button data-place="'+name+'">'+label+'</button>';
+  }).join('');
   all('[data-place]').forEach(el=>el.onclick=()=>go(el.dataset.place));
-  model.setFurniture(furniture);
   syncFan();
-  tour.updateSun(model.setSun?.(...tour.getSun()));
-  model.setNight(night);
+  tour.updateSun(model.getSun?.());
   if(previousView&&model.restoreView)model.restoreView(previousView);
-  else model.go(start,true);
+  activeRoom(room);
   if(wasOverview){
     model.setOverview(true);
     overviewUI(true);
   }
+  return model;
 }
 function rebuildInterior(start){
   const previousView=start?null:model.getView?.();
   const wasOverview=overview;
-  model.dispose();
-  buildInterior(start||room,previousView,wasOverview);
+  model.dispose(true);
+  model=null;
+  renderControls.resetMetrics();
+  buildInterior(start||room,previousView,wasOverview)
+    .catch(error=>sceneFailure('interior',error));
 }
+let openSharedSolar=false;
 function enter(start){
   const selected=selectedHome();
   options=tour.reset(type);
   setNight(false);furniture=true;fan=false;overviewUI(false);syncFan();
   setTool('furniture','armchair',false,'가구 숨기기');
-  $('mini').classList.toggle('closed',innerWidth<=790);
+  setMiniClosed(compactView.matches);
   $('indoorName').innerHTML=(selected?unitName():'대표 세대')+' <span>'+type+'</span>'+icon('chevron-down',16);
   $('rooms').replaceChildren();$('minimap').replaceChildren();
   $('planImg').replaceChildren();
-  loadScene('interior',mod=>{
-    interiorFactory=mod.createInterior;
-    buildInterior(start);
-  });
+  const stages=INTERIOR_STAGES.photo;
+  loadScene('interior',async (mod,isCurrent,token)=>{
+    interiorModule=mod;
+    const built=await buildInterior(start,null,false,{
+      token,
+      shouldCancel:()=>token.cancelled||!isCurrent(),
+      afterPaint:()=>afterPaint(2),
+      onStage(stage){
+        // 'scene' completes at 100 only after the first frame paints.
+        if(stage!=='scene'&&stages[stage]!=null)
+          setLoading(stages[stage],INTERIOR_STAGE_LABELS[stage]);
+        else if(stage==='scene')
+          $('loadingLabel').textContent=INTERIOR_STAGE_LABELS.scene;
+      },
+    });
+    if(!built||!isCurrent())return;
+    // Keep the loading indicator until the first frame is on screen;
+    // when hidden, rAF does not fire, so do not wait for it.
+    const painted=await waitFirstFrame(model,isCurrent);
+    if(painted===false&&isCurrent())
+      throw new Error('interior first frame failed');
+    if(painted&&isCurrent()){
+      setLoading(stages.scene,INTERIOR_STAGE_LABELS.scene);
+      await afterPaint(2);
+    }
+    if(openSharedSolar&&isCurrent()){
+      openSharedSolar=false;
+      $('sunTab').click();
+    }
+  },stages);
 }
 clicked('back',()=>navigate(lastPage));
 clicked('indoorName',()=>navigate('plan'));
-clicked('collapse',()=>$('mini').classList.toggle('closed'));
+clicked('collapse',()=>setMiniClosed(!$('mini').classList.contains('closed')));
 clicked('overview',()=>{overviewUI(!overview);model?.setOverview(overview)});
 clicked('light',()=>setNight(!night));
+let fanSynced=null;
 function syncFan(){
   const installed=options.fanInstalled;
   if(!installed)fan=false;
+  const key=`${installed}/${fan}/${Boolean(model)}`;
+  if(key===fanSynced)return;
+  fanSynced=key;
   $('fan').disabled=!installed;
   model?.setFan(fan);
   setTool('fan','fan',fan,installed?(fan?'실링팬 끄기':'실링팬 켜기'):'거실 옵션에서 실링팬 설치');
@@ -435,9 +669,9 @@ clicked('full',toggleFullscreen);
 
 // Old shared links now land on the A3 overview.
 function siteLink(){
-  if(['#district','#market','#b2','#podium','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'].includes(location.hash))
+  if(wolamBoot.legacySite.includes(location.hash))
     history.replaceState(null,'','#a3');
-  if(!sceneViews.includes(location.hash))return;
+  if(!wolamBoot.site.includes(location.hash))return;
   if(view==='home'&&mode==='site'&&model?.setView){
     setPlaceUI();setAuto(false);
     model.setView(initialPlace());
@@ -446,8 +680,24 @@ function siteLink(){
   if(view==='home')switchMode('site');
   else{mode='site';navigate('home')}
 }
-siteLink();
-window.addEventListener('hashchange',siteLink);
+function sharedLink(){
+  const hash=location.hash;
+  if(hash!=='#photo'&&hash!=='#sun'){
+    openSharedSolar=false;
+    siteLink();
+    return;
+  }
+  renderControls.lockPhotoMode();
+  if(hash==='#sun'){
+    dong=307;floor=15;line=1;sync();
+    openSharedSolar=true;
+  }
+  navigate('inside');
+  if(hash==='#sun')tour.setSunState({date:'2026-12-22',minutes:900,include:true,aperture:'front'});
+}
+delete document.documentElement.dataset.startScene;
+sharedLink();
+window.addEventListener('hashchange',sharedLink);
 if(['#kitchen','#storage','#fridge'].includes(location.hash)){
   navigate('plan');
   if(type!=='55A-H')$('planKitchenOption').value='basic';
@@ -459,7 +709,14 @@ if(['#kitchen','#storage','#fridge'].includes(location.hash)){
     navigate('inside','냉장고장');
   }
 }
-// Keep the narrow portrait view clear after rotating a device or resizing a preview.
-matchMedia('(max-width:790px)').addEventListener('change',e=>{
-  if(e.matches && view==='inside')$('mini').classList.add('closed');
-});
+for(const el of [...all('[data-nav="inside"]'),$('visit'),$('finder').querySelector('.go')].filter(Boolean)){
+  for(const event of ['pointerenter','pointerdown','focusin'])
+    el.addEventListener(event,()=>preloadInterior(true),{passive:true});
+}
+scheduleInteriorPreload();
+if(view==='home'&&mode==='aerial')aerial.reset();
+for(const query of [compactView,matchMedia('(orientation:landscape)')]){
+  query.addEventListener('change',()=>{
+    if(view==='inside')setMiniClosed(compactView.matches);
+  });
+}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {bounds,toSheet,toWorld,m,river,streets,crossings,reserved} from './district-plan.js';
+import {paintTrafficSignals} from './traffic-signals.js';
+import {bounds,toWorld,m,river,streets,crossings,reserved} from './district-plan.js';
 
 // Surface paint follows the same triangles as the terrain, including each bend
 // and junction. Transparent areas preserve the colours of the surveyed relief.
@@ -59,7 +60,7 @@ function makeSheet(){
     }
   }
   // Keep junction interiors clear of linework and put the crossings outside.
-  for(const [x,z,r,a] of [[513,274,19,6],[503,399,15,2],[493,614,17,0],
+  for(const [x,z,r,a] of [[503,399,15,2],[493,614,17,0],
     [317,206,14,43],[550,147,12,10],[487,897,14,10],[400,1025,12,-35],
     [594,404,9,0],[593,592,9,0],[560,911,10,11],[1030,329,10,0],[1183,329,10,0],[1362,329,10,0]]){
     p.save();p.translate(x,z);p.rotate(a*Math.PI/180);
@@ -73,6 +74,7 @@ function makeSheet(){
     }
     p.restore();
   }
+  paintTrafficSignals(p);
   // Transparent perimeter prevents edge texels from extending across the DEM.
   p.resetTransform();
   p.clearRect(0,0,c.width,3);p.clearRect(0,c.height-3,c.width,3);
@@ -80,16 +82,19 @@ function makeSheet(){
   return c;
 }
 
-export function mapTerrain(geometry,material){
-  sheet??=makeSheet();
-  const tex=new THREE.CanvasTexture(sheet);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
-  const pos=geometry.attributes.position,uv=new Float32Array(2*pos.count);
-  for(let i=0;i<pos.count;i++){
-    const [u,v]=toSheet(pos.getX(i),pos.getZ(i));
+export function terrainUV(positions){
+  const uv=new Float32Array(2*positions.length/3);
+  for(let i=0;i<uv.length/2;i++){
+    const u=positions[i*3]/m+305,v=positions[i*3+2]/m+370;
     uv[i*2]=(u-bounds.left)/bounds.width;
     uv[i*2+1]=1-(v-bounds.top)/bounds.height;
   }
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  return uv;
+}
+
+export function mapTerrain(material){
+  sheet??=makeSheet();
+  const tex=new THREE.CanvasTexture(sheet);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
   material.map=tex;
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
@@ -193,6 +198,7 @@ export function addDistrict({scene,box,paint,grade,trees,white,warm,stone,parape
       bridge(blue,0,floor+1.07,s*(wide/2-.2),27.3,.08,.09);
     }
   }
+  if(!trees)return;
   function plant(u,v,h){
     const [x,z]=toWorld([u,v]);
     if(x<104&&z>-142&&z<383||reserved(x,z,1.5)||occupied.some(([a,b,r])=>(u-a)**2+(v-b)**2<r*r))return;

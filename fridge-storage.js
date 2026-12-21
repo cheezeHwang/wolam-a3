@@ -1,7 +1,7 @@
 // Optional tall unit in the inner refrigerator bay. Local -Z faces the aisle.
 // Shelf spacing, accessories and door swing are estimated from the supplied photos.
-export function addFridgeStorage(frame, width, open, {THREE,box,cylinder,mat}) {
-  const body=mat(0xaaa69e),front=mat(0xe1ddd3,.48),interior=mat(0x857f74);
+export function addFridgeStorage(frame, width, open, {THREE,box,cylinder,mat,photo}) {
+  const body=mat(photo?0xc2bcb2:0xaaa69e),front=mat(photo?0xefebe3:0xe1ddd3,.48),interior=mat(photo?0xa29b8f:0x857f74);
   const white=mat(0xf3eee4),edge=mat(0x655f56),rail=mat(0xc4c4bf,.38,.36);
   const brass=mat(0xb78541),oat=mat(0xe3cd9c),leaf=mat(0x758552),ink=mat(0x3e4d5d);
   const clay=mat(0xc97542),honey=mat(0xe2ae50);
@@ -21,6 +21,20 @@ export function addFridgeStorage(frame, width, open, {THREE,box,cylinder,mat}) {
   panel(.506,.067,.022,half/2,.808,-.718,white);
   panel(.116,.059,.016,.109,1.238,-.15,rail);
   for(const x of [.09,.128])panel(.013,.017,.005,x,1.238,-.16,edge);
+  if(photo){
+    panel(.494,.006,.472,half/2,.804,-.433,front);
+    panel(.497,.009,.009,half/2,.806,-.682,rail);
+    panel(.466,.007,.018,half/2,1.298,-.432,new THREE.MeshStandardMaterial({
+      color:0xfff2de,emissive:0xffdfac,emissiveIntensity:1.35,roughness:.35
+    }));
+    for(const x of [.035,half-.035]){
+      panel(.018,.026,.488,x,.776,-.429,rail);
+      if(open)for(const y of [1.375,1.675,1.964]){
+        panel(.021,.005,.021,x,y,-.632,rail);
+        panel(.021,.005,.021,x,y,-.228,rail);
+      }
+    }
+  }
   function jar(group,x,y,z,h,r,fill,lid=white) {
     cylinder(r*.94,r,h*.81,x,y+h*.405,z,fill,group);
     cylinder(r*.98,r*.98,h*.31,x,y+h*.408,z,white,group);
@@ -59,6 +73,7 @@ export function addFridgeStorage(frame, width, open, {THREE,box,cylinder,mat}) {
     const bottom=sign>0?1.323:.759;
     for(const [a,b] of [[.094,.72],[bottom,2.286]]){
       onDoor(half-.006,b-a,.022,half/2-.009,(a+b)/2,0,front);
+      if(photo)onDoor(half-.035,.007,.007,half/2-.009,a+.008,-.012,edge);
       if(open)for(const y of [a+.09,b-.09]){
         onDoor(.057,.038,.024,.033,y,.023,rail);
         onDoor(.024,.052,.026,.008,y,.026,edge);

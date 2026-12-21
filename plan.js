@@ -1,5 +1,6 @@
 import {finishFor} from './fridge-finish.js';
 import {pantryLayout} from './pantry.js';
+import {planGeometry} from './shell.js';
 const rect = (x, y, w, h, fill, stroke = 'none', radius = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${radius}"/>`;
 const path = (d, stroke, width = 1, fill = 'none') =>
@@ -43,17 +44,18 @@ function shower(x,y,w,h) {
     circle(w/2,h/2,3,'#9aa69e','none'));
 }
 
-function lounge(x,y) {
-  return translated(x,y,rect(3,10,123,105,'url(#plan-rug)','#d4c9b9',8) +
+function lounge(x,y,centerDx=0) {
+  const centered=markup=>centerDx?translated(centerDx,0,markup):markup;
+  return translated(x,y,centered(rect(3,10,123,105,'url(#plan-rug)','#d4c9b9',8)) +
     rect(0,0,49,116,'#d6ccbe',furnitureLine,6) +
     rect(5,5,36,106,'#efeeea',furnitureLine,10) +
     path('M5 38H41M5 76H41',furnitureLine)+rect(10,13,14,14,'#899383','#7d8778',4)+rect(20,87,15,14,'#b18575','#a67769',4) +
     rect(0,0,9,116,'#ded6c9',furnitureLine,4) +
     rect(0,0,49,9,'#ded6c9',furnitureLine,4) +
     rect(0,107,49,9,'#ded6c9',furnitureLine,4) +
-    rect(66,43,39,33,'#baa88e','#a59276',11) +
+    centered(rect(66,43,39,33,'#baa88e','#a59276',11) +
     circle(93,55,4,'#e7ddc8','#a9997d') +
-    circle(88,60,4,'#a2a796','#858f7b'));
+    circle(88,60,4,'#a2a796','#858f7b')));
 }
 
 function dining(x,y,length=66) {
@@ -167,13 +169,6 @@ function door(x,y,size,rotate=0,flip=false) {
     path(`M0 0V${size}M${size} 0A${size} ${size} 0 0 1 0 ${size}`,'#b3a99b',1) + '</g>');
 }
 
-function windowLine(x,y,w,vertical=false) {
-  return translated(x,y,`<g transform="${vertical?'rotate(90)':'rotate(0)'}">` +
-    rect(0,-8,w,16,'#e6edeb','#969f98') +
-    path(`M0 -4H${w}M0 3H${w}M0 6H${w}M${w/2} -8V8`,'#8d9d97') +
-    rect(2,-2,w-4,3,'#f9fcf9') + '</g>');
-}
-
 function room(name, outline, x,y, fixtures='', material='plan-oak', small=false) {
   return {name,outline,x,y,fixtures,material,small};
 }
@@ -245,8 +240,6 @@ function pantryPlan(b,mode,accessible,entryDoor){
 }
 
 function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "basic", island=false, fridgeStorage=false, fridgeFinish,storageOpen=false, entryDoor=false}) {
-  const windowStart = 46;
-  const roomTwoDoor = accessible ? 439 : 428;
   const entry=pantryPlan(false,pantry,accessible,entryDoor);
   const pantryEdge=entry.edge;
   const upgraded = !accessible && kitchen==='upgrade';
@@ -257,15 +250,6 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
     (accessible ? dining(278,168,71) : dining(291,193)) +
     (!accessible && island ? kitchenIsland(267,124,69,31) : '');
   return {
-    silhouette:'M0 0H449V109H563V88H653V419H0Z',
-    perimeter:`M${entry.dl} ${entry.dz}H449V0H0V419H653V88H563V${entry.dz}H${entry.dr}`,
-    walls:`M0 82H134V16H173V107H91V129${accessible?'M91 181V194H173':'V193'}M0 194H38
-      M173 0V107M175 19H356M354 0V62M354 102V109H449
-      M92 112H173V194H133M91 194V191
-      ${entry.walls}M537 185H563V118M537 122H563M537 122V111
-      M563 122H653M563 122V${accessible?185:194}M${accessible ? 555 : 551} 236H653
-      M180 251V419M375 241V419${merged ? `M${roomTwoDoor} 241H653` : `M${roomTwoDoor} 241H509V419`}`,
-    voids:[[140,18,28,60],[97,86,72,17],[568,94,80,24]],
     rooms:[
       room('침실1','M4 203H177V415H4Z',78,280,bed(107,253,55)),
       room('거실','M183 230H372V415H183Z',275,279,'<g transform="translate(560 0) scale(-1 1)">'+lounge(191,263)+rect(359,267,10,91,cabinetry,furnitureLine,2)+'</g>'),
@@ -282,7 +266,6 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
       entry.foyer,
       room('욕실1','M566 126H649V233H566Z',611,183,bath(570,130,73,33)+sink(584,170,23,22)+toilet(610,197),'plan-tile',true)
     ],
-    openings:[windowLine(40,0,51),windowLine(217,0,61),windowLine(375,0,45),windowLine(windowStart,419,123),windowLine(206,419,139),windowLine(399,419,77),windowLine(535,419,77)],
     doors:[
       entry.external,accessible?door(91,181,50,180):door(92,194,41,270),door(89,114,30,0,true),
       door(353,101,36,180),entry.swings,accessible?door(563,235,50,90,true):door(563,235,41,270),
@@ -300,45 +283,45 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
   };
 }
 
-function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
+function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}, structure) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
-  const rear = b2 ? 42 : 41;
+  const k=756/14.71, toX=m=>+(m*k).toFixed(1);
+  const {livingDatumB}=structure;
+  // Exact nominal sofa AABB projection; round only at sub-mm SVG precision.
+  const sofaScaleX=1.10*k/49,sofaScaleY=2.08*k/116;
+  const precise=n=>+n.toFixed(6);
+  const sofaTransform=`translate(${precise(livingDatumB.finishRight*k)} ${precise(374-2.63*k)}) scale(${precise(-sofaScaleX)} ${precise(sofaScaleY)})`;
+  const centerDx=precise(-(livingDatumB.loungeOrigin.center-livingDatumB.loungeOrigin.right)*k/sofaScaleX);
+  const livingLeftX=toX(livingDatumB.leftStruct); // living polygon spans structural faces (leftStruct..rightStruct)
+  const livingRightX=toX(livingDatumB.rightStruct);
+  const axisStops=[0,3.5,6.36,livingDatumB.axisLeft,livingDatumB.axisRight,14.71];
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;
   const upgraded = kitchen==='upgrade';
-  const kitchenFixtures = kitchenBank(526,49,false,{upgraded,storage:!upgraded && fridgeStorage,open:storageOpen,fridgeFinish}) +
+  const kitchenFixtures = kitchenBank(526,b2?55:49,false,{upgraded,storage:!upgraded && fridgeStorage,open:storageOpen,fridgeFinish}) +
     wardrobe(700,102,41,135,1) + translated(738,116,'<g transform="rotate(90)">'+sink(0,0,46,29)+'</g>') +
     translated(738,196,'<g transform="rotate(90)">'+burner(0,0)+'</g>') +
-    dining(565,158) + (island ? kitchenIsland(617,152,31,77,true) : '');
+    dining(565,158) + (island ? kitchenIsland(617,130.5,31,77,true) : '');
   return {
-    silhouette:`M0 ${rear}H195V72H344V${rear}H648V0H${acWall}V96H756V374H0Z`,
-    perimeter:`M${entry.dl} ${entry.dz}H195V${rear}H0V374H756V96H${acWall}V0H648V${rear}H344V${entry.dz}H${entry.dr}`,
-    walls:`M81 50V141H100M134 143H177V50H81
-      M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
-      M481 143H519V45M648 43V96M691 96H756M648 96H663
-      M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
-      M643 374V${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
-    voids:[[181,79,36,60],[485,54,31,86],[698,251,52,40]],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
       ...(merged ? [room('침실2','M184 201H439V370H184Z',312,242,study(216,253)+nursery(342,253))] : [
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실','M447 182H639V370H447Z',533,237,'<g transform="translate(1093 0) scale(-1 1)">'+lounge(458,236)+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
-      room('드레스룸','M4 47H78V145H4Z',43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
+      room('거실',`M${livingLeftX} 182H${livingRightX}V370H${livingLeftX}Z`,533,237,`<g data-living-sofa="true" transform="${sofaTransform}">${lounge(0,0,centerDx)}</g>`+`<g transform="translate(${+(1093+(livingDatumB.finishLeft-8.735)*k).toFixed(3)} 0) scale(-1 1)">`+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,
       entry.area,
       room('욕실1','M362 56H477V139H362Z',427,95,bath(365,59,40,74)+sink(410,65,24,21)+toilet(447,64),'plan-tile',true),
-      room('주방',`M523 47H645V100H752V${balconyY-3}H643V182H523Z`,662,124,kitchenFixtures),
+      room('주방',`M523 ${b2?55:47}H645V100H752V${balconyY-3}H643V182H523Z`,662,124,kitchenFixtures),
       room('실외기실',`M652 6H${acWall-4}V92H652Z`,696,34,equipment(659,47),'plan-tile',true),
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],
-    openings:[windowLine(46,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(477,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
-    doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,245,29,180,true)],
-    widthMarks:[0,180,327,443,643,756],
-    widths:['3,500','2,860','2,260','3,885','2,205'],
+    doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,balconyY,29,180,true)],
+    widthMarks:axisStops.map(toX),
+    widths:axisStops.slice(1).map((stop,i)=>Math.round((stop-axisStops[i])*1000).toLocaleString('en-US')),
     overallWidth:'14,710',
     topMarks:[0,86,175,220,308,366,481,521,647,b2?743:750,756],
     top:['1,670','1,740','860','1,720','1,140','2,240','770','2,450',b2?'1,875':'2,010',''],
@@ -366,15 +349,36 @@ function dimension(marks,values,axis,position) {
 export function planSVG(type, activeRoom='', options={}) {
   const key = String(type).toUpperCase();
   const bFamily = key.includes('55B') || /^B[12]$/.test(key);
-  const layout = bFamily ? bPlan(key.endsWith('2'),options) : aPlan(/A[- ]?H/.test(key),key.endsWith('2'),options);
+  const variant=key.endsWith('2'),accessible=/A[- ]?H/.test(key);
+  const structure=planGeometry({isB:bFamily,variant,accessible,options,datumBInput:options.datumBInput,shaftB:options.shaftB});
+  const layout = bFamily ? bPlan(variant,options,structure) : aPlan(accessible,variant,options);
   const span=layout.widthMarks.at(-1),svgWidth = span + 95;
   const svgHeight = layout.bottom + 119;
+  const k=span/structure.width, num=n=>+n.toFixed(5);
+  const projected=([x0,x1,z0,z1],fill,attrs='')=>
+    `<rect x="${num(x0*k)}" y="${num(layout.bottom-z1*k)}" width="${num((x1-x0)*k)}" height="${num((z1-z0)*k)}" fill="${fill}" ${attrs}/>`;
+  const footprint=structure.footprint.map(r=>projected(r,'url(#plan-oak)')).join('');
+  const walls=structure.structuralWalls.map(({x0,x1,z0,z1,role},index)=>projected([x0,x1,z0,z1],role==='shaft'?'#777a72':'#343932',`data-structural-wall="${index}" data-wall-role="${role}"`)).join('');
+  const windows=structure.apertures.map(({v,a,b,f,t,pane},index)=>{
+    const r=v?[f-t/2,f+t/2,a,b]:[a,b,f-t/2,f+t/2];
+    const line=v?`M${num(f*k)} ${num(layout.bottom-b*k)}V${num(layout.bottom-a*k)}`:`M${num(a*k)} ${num(layout.bottom-f*k)}H${num(b*k)}`;
+    return projected(r,'#dce9e8',`data-structural-opening="${index}" data-pane="${pane}"`)+path(line,'#8aa6ad',1);
+  }).join('');
+  const tray=options.lighting!=='direct'&&activeRoom==='거실'?
+    projected([structure.tx-structure.tw/2,structure.tx+structure.tw/2,structure.tz-structure.td/2,structure.tz+structure.td/2],
+      'none','stroke="#787c73" stroke-width=".8" stroke-dasharray="3 3" data-recess-projection="true" aria-label="우물천장 투영"'):'';
+  const balcony=structure.balconyB;
+  const balconyLevels=balcony?'<g pointer-events="none"><title>발코니 단차 모델 경계 (도면 절대좌표 미확정)</title>'+
+    balcony.lowTiles.map(r=>projected(r,'url(#plan-tile)','data-balcony-level="-75"')).join('')+
+    balcony.highTiles.map(r=>projected(r,'#c0d0c8','data-balcony-level="-30"')).join('')+
+    balcony.trimRects.map(r=>projected(r,'#8f9287','data-balcony-separator="true"')).join('')+'</g>':'';
+
   const defs = '<defs>'+
     '<pattern id="plan-oak" width="113" height="28" patternUnits="userSpaceOnUse"><rect width="113" height="28" fill="#f4f1eb"/><path d="M0 .5H113M0 14.5H113M24 0v14M75 14v14" stroke="#d9d2c7" stroke-width=".55"/><path d="M0 4h20m8 6h47m18-1h19M1 20h45m3 5h20m11-5h33" stroke="#e9e4db" stroke-width=".6" opacity=".8"/></pattern>'+
     '<pattern id="plan-tile" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#d0cdc3"/><path d="M0 .4H16M.4 0V16" stroke="#efeee8" stroke-width=".8"/></pattern>'+
     '<pattern id="plan-entry" width="19" height="19" patternUnits="userSpaceOnUse"><rect width="19" height="19" fill="#e8e0cf"/><path d="M0 .4H19M.4 0V19" stroke="#f8f5ec" stroke-width=".8"/></pattern>'+
     '<pattern id="plan-rug" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#e8e0d4"/><path d="M0 0l4 4" stroke="#dbd2c5" stroke-width=".5"/></pattern>'+
-    '</defs>';
+    '<clipPath id="plan-footprint">'+footprint+'</clipPath></defs>';
   const rooms = layout.rooms.map(({name,outline,x,y,fixtures,material,small}) => {
     const mergedBedroom = Boolean(options.merged) && name === '침실2';
     const selected = name === activeRoom || (mergedBedroom && activeRoom === '침실3');
@@ -383,14 +387,13 @@ export function planSVG(type, activeRoom='', options={}) {
     return `<g data-room="${name}" tabindex="0" role="button" aria-label="${mergedBedroom?'침실2·3 통합형':name==='발코니'?'세탁실 발코니':name}" aria-pressed="${selected}" style="cursor:pointer">` +
       path(outline,'none',0,`url(#${material})`) +
       (selected ? `<path d="${outline}" fill="#8dc9ae" fill-opacity=".48" stroke="#268069" stroke-width="1.2"/>` : '') +
+      (name==='발코니'?balconyLevels:'')+
       `<g aria-hidden="true">${fixtures}</g>`+
       `<text x="${x}" y="${y}" fill="${selected?'#106151':'#3d4038'}" stroke="${selected?'#bfe1ce':'#f4eee3'}" stroke-width="3" stroke-linejoin="round" paint-order="stroke fill" text-anchor="middle" dominant-baseline="middle" font-size="${small?11:15}" font-weight="${selected?800:700}">${label}</text></g>`;
   }).join('');
   const svg=`<svg class="floor-plan-svg" viewBox="${options.mirrored?-25:-70} -52 ${svgWidth} ${svgHeight}" width="100%" height="100%" aria-label="세대 평면도" xmlns="http://www.w3.org/2000/svg" font-family="Pretendard, Noto Sans KR, sans-serif">${defs}`+
-    path(layout.silhouette,'none',0,'url(#plan-oak)')+rooms+
-    '<g pointer-events="none">'+layout.voids.map(box=>rect(...box,'#777a72','#4c5049')).join('')+
-    path(layout.perimeter,'#343932',10)+path(layout.walls,'#343932',7)+
-    layout.openings.join('')+layout.doors.join('')+
+    footprint+'<g clip-path="url(#plan-footprint)">'+rooms+'</g>'+
+    '<g pointer-events="none">'+walls+windows+tray+'<g data-door-symbols="schematic">'+layout.doors.join('')+'</g>'+
     dimension(layout.topMarks,layout.top,'x',-23)+
     dimension(layout.widthMarks,layout.widths,'x',layout.bottom+25)+
     dimension([layout.widthMarks[0],layout.widthMarks.at(-1)],[layout.overallWidth],'x',layout.bottom+47)+

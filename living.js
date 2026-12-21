@@ -1,7 +1,12 @@
-export function addLiving({
-  THREE,box,cylinder,upholstered,mat,M,furniture,
-  blocker,isB,livingX,plant,curtain,
-}) {
+import {addPhotoLounge,artworkHaloTexture,artworkHaloMaterial} from './photo-lounge.js';
+import {LIVING_DATUM_B} from './datum.js';
+
+export function addLiving(ctx) {
+  if(ctx.photo){
+    addPhotoLounge(ctx);
+    return;
+  }
+  const {THREE,box,cylinder,upholstered,mat,M,furniture,blocker,isB,variant,livingX,plant,curtain,interiorTextures}=ctx;
   const left = isB ? 1.66 : -2.53;
   const right = isB ? 4.61 : .68;
   const white = mat(0xf0eeea,.83);
@@ -12,11 +17,12 @@ export function addLiving({
   green.map = rose.map = M.linen.map;
 
   const sofaX = right-.44;
-  const sofaOffset = isB ? -.26 : 0;
+  const sofaOffset = isB ? (variant?-.07:-.12) : (variant?.05:0); // B chaise end z=2.63 both variants, 610 clear of island z=3.24
   const seats = [-3.60,-2.93,-2.26].map(z=>z+sofaOffset);
-  const lengths = [.67,.67,.77];
-  const depths = [.82,.82,1.15];
+  const lengths = [.69,.69,.79]; // frame-included AABB B 2,080 / A 2,160 (armrest), depth 1,100
+  const depths = [.80,.80,1.075];
   const sofaBase = mat(0xb5b2a8,.97);
+  const sofaStart = furniture.children.length;
   seats.forEach((z,i) => {
     const d = depths[i];
     const x = sofaX-(d-.82)*.48;
@@ -25,72 +31,81 @@ export function addLiving({
     upholstered(d+.025,.15,lengths[i]-.006,x,.433,z,ivory,.073);
     upholstered(.22,.36,lengths[i]-.012,right-.178,.636,z,ivory,.11).rotation.z=-.11;
   });
-  upholstered(.75,.24,.15,sofaX+.02,.544,-3.95,ivory,.073);
+  upholstered(.75,.24,.15,sofaX+.02,.544,isB?-3.81+sofaOffset:-3.95+sofaOffset,ivory,.073);
   blocker(sofaX,-3.26+sofaOffset,.86,1.40);
   blocker(sofaX-.15,-2.26+sofaOffset,1.18,.78);
   for(const [z,dye,roll] of [[-3.67,green,.23],[-3.33,white,-.24],[-2.25,rose,.28]]){
     const p = upholstered(.145,.364,.35,right-.355,.665,z+sofaOffset,dye,.07);
     p.rotation.set(roll,0,.26);
   }
-  const botanical = document.createElement('canvas');
-  botanical.width=botanical.height=128;
-  const bot = botanical.getContext('2d');
-  bot.fillStyle='#e3e0d3';
-  bot.fillRect(0,0,128,128);
-  bot.lineWidth=2.5;
-  bot.strokeStyle='#374c3c';
-  bot.beginPath();
-  bot.moveTo(18,138);
-  bot.quadraticCurveTo(50,64,115,-3);
-  bot.stroke();
-  for(let i=0;i<7;i++){
-    const x = 24 + i*11, y = 112-i*15;
-    bot.fillStyle = i%2 ? '#687660' : '#355041';
+  const botanicalMap=interiorTextures.get('decorative-pillow',()=>{
+    const botanical = document.createElement('canvas');
+    botanical.width=botanical.height=128;
+    const bot = botanical.getContext('2d');
+    bot.fillStyle='#e3e0d3';
+    bot.fillRect(0,0,128,128);
+    bot.lineWidth=2.5;
+    bot.strokeStyle='#374c3c';
     bot.beginPath();
-    bot.ellipse(x+(i%2?-9:14),y-5,21,5.4,i%2?1.08:-.48,0,2*Math.PI);
-    bot.fill();
-  }
-  const botanicalMap=new THREE.CanvasTexture(botanical);
-  botanicalMap.colorSpace=THREE.SRGBColorSpace;
+    bot.moveTo(18,138);
+    bot.quadraticCurveTo(50,64,115,-3);
+    bot.stroke();
+    for(let i=0;i<7;i++){
+      const x = 24 + i*11, y = 112-i*15;
+      bot.fillStyle = i%2 ? '#687660' : '#355041';
+      bot.beginPath();
+      bot.ellipse(x+(i%2?-9:14),y-5,21,5.4,i%2?1.08:-.48,0,2*Math.PI);
+      bot.fill();
+    }
+    const botanicalMap=new THREE.CanvasTexture(botanical);
+    botanicalMap.colorSpace=THREE.SRGBColorSpace;
+    return botanicalMap;
+  });
   const botMaterial=mat(0xffffff,1);botMaterial.map=botanicalMap;
   const print=box(.003,.275,.26,right-.443,.662,-3.33+sofaOffset,botMaterial,furniture,false);
   print.rotation.set(-.24,0,.26);
+  const sofaGroup=new THREE.Group(); for(const part of furniture.children.slice(sofaStart))sofaGroup.add(part); sofaGroup.updateMatrixWorld(true); const sofaBounds=new THREE.Box3().setFromObject(sofaGroup,true); const sofaSize=sofaBounds.getSize(new THREE.Vector3()); const sofaSy=.811/sofaSize.y; sofaGroup.scale.y=sofaSy; sofaGroup.position.y=.009-sofaBounds.min.y*sofaSy; furniture.add(sofaGroup);
 
+  const centerStart=furniture.children.length;
   const rug=mat(0xd4d1ca,1);
   rug.map=M.rug.map;
-  box(isB?2.02:2.22,.014,2.12,livingX-.04,.011,-2.92,rug,furniture,false);
-  const tableX=livingX-.28, tableZ=-2.88;
+  box(isB?2.02:2.22,.014,2.12,livingX-.04,.011,-2.92+(isB?sofaOffset+.26:sofaOffset),rug,furniture,false);
+  const tableX=livingX-.28, tableZ=-2.88+(isB?sofaOffset+.26:sofaOffset);
   const tableTop=mat(0xeeebe3,.74);
   const table= cylinder(.39,.39,.037,tableX,.375,tableZ,tableTop);
   table.scale.z=1.24;
   cylinder(.161,.208,.345,tableX,.171,tableZ,tableTop).scale.z=1.24;
-  blocker(tableX,tableZ,.78,.95);
+  blocker(tableX,tableZ,.78,.95,false,'center');
   box(.216,.018,.15,tableX-.105,.404,tableZ+.066,green).rotation.y=.20;
   box(.196,.011,.145,tableX-.103,.418,tableZ+.065,white).rotation.y=.20;
   cylinder(.046,.052,.105,tableX+.145,.444,tableZ-.185,mat(0xc5aa8b,.82));
   cylinder(.032,.032,.001,tableX+.145,.498,tableZ-.185,M.charcoal);
   plant(livingX-.94,-3.87,.58);
+  for(const part of furniture.children.slice(centerStart))part.userData.livingAnchor='center';
 
-  const artX=right-.045, artY=1.54, artZ=-2.86+sofaOffset;
-  const canvas=document.createElement('canvas');
-  canvas.width=650;canvas.height=284;
-  const c=canvas.getContext('2d');
-  c.fillStyle='#e9e7de';c.fillRect(0,0,650,284);
-  function draw(color,path){
-    c.beginPath();
-    path(c);
-    c.closePath();
-    c.fillStyle=color;
-    c.fill();
-  }
-  draw('#dbd8ce',p=>{p.moveTo(0,68);p.bezierCurveTo(244,64,270,198,350,278);p.lineTo(0,284);});
-  draw('#9b9182',p=>{p.moveTo(488,0);p.bezierCurveTo(484,61,390,67,415,99);p.bezierCurveTo(350,143,539,185,650,228);p.lineTo(650,0);});
-  draw('#737e71',p=>{p.moveTo(318,249);p.bezierCurveTo(401,245,501,272,517,284);p.bezierCurveTo(448,271,369,266,318,249);});
-  const printMap=new THREE.CanvasTexture(canvas);
-  printMap.colorSpace=THREE.SRGBColorSpace;
+  const artX=right-.045, artY=1.27, artZ=isB?-3.025+(variant?.05:0):-2.945+(variant?.05:0); // sofa AABB centre
+  const printMap=interiorTextures.get('living-print',()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=650;canvas.height=284;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#e9e7de';c.fillRect(0,0,650,284);
+    function draw(color,path){
+      c.beginPath();
+      path(c);
+      c.closePath();
+      c.fillStyle=color;
+      c.fill();
+    }
+    draw('#dbd8ce',p=>{p.moveTo(0,68);p.bezierCurveTo(244,64,270,198,350,278);p.lineTo(0,284);});
+    draw('#9b9182',p=>{p.moveTo(488,0);p.bezierCurveTo(484,61,390,67,415,99);p.bezierCurveTo(350,143,539,185,650,228);p.lineTo(650,0);});
+    draw('#737e71',p=>{p.moveTo(318,249);p.bezierCurveTo(401,245,501,272,517,284);p.bezierCurveTo(448,271,369,266,318,249);});
+    const printMap=new THREE.CanvasTexture(canvas);
+    printMap.colorSpace=THREE.SRGBColorSpace;
+    return printMap;
+  });
   const art=mat(0xffffff,.93);art.map=printMap;
   const frame=mat(0x635749,.63);
-  const frameWidth=1.63, frameHeight=.713;
+  const frameWidth=1.60, frameHeight=.68;
   const artGroup=new THREE.Group();
   furniture.add(artGroup);
   artGroup.position.set(artX,artY,artZ);
@@ -99,69 +114,68 @@ export function addLiving({
   box(frameWidth,frameHeight,.029,0,0,0,frame,artGroup,false);
   box(frameWidth-.026,frameHeight-.026,.002,0,0,.016,art,artGroup,false);
 
-  const auraCanvas=document.createElement('canvas');
-  auraCanvas.width=512;auraCanvas.height=256;
-  const aura=auraCanvas.getContext('2d');
-  aura.shadowBlur=27;aura.shadowColor='#ffcf72';
-  aura.fillStyle='#ffd48b';aura.fillRect(56,44,400,168);
-  const auraMap=new THREE.CanvasTexture(auraCanvas);
-  auraMap.colorSpace=THREE.SRGBColorSpace;
-  const auraMaterial=new THREE.MeshBasicMaterial({map:auraMap,transparent:true,depthWrite:false,opacity:.75,toneMapped:false});
-  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.09,1.12),auraMaterial);
+  const auraMap=interiorTextures.get('living-print-aura',()=>artworkHaloTexture(THREE));
+  const auraMaterial=artworkHaloMaterial(THREE,auraMap);
+  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.91,.96),auraMaterial);
   auraMesh.position.z=-.024;
   artGroup.add(auraMesh);
 
+  const curtainStart=furniture.children.length;
   curtain(left+.047,-4.08,.37,2.38);
+  for(const part of furniture.children.slice(curtainStart))part.userData.livingAnchor='left';
   curtain(right-.31,-4.08,.31,2.38);
 
 }
 
 // Porcelain tiles per art-wall detail sheets I-065, I-115, I-165, I-215 and I-265.
-export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,frontT,options,shell,furniture}){
-  const wall = isB ? 8.72 : 3.60;
+export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,frontT,options,shell,furniture,photo,interiorTextures,livingDatumB=LIVING_DATUM_B}){
+  const wall = isB ? livingDatumB.leftStruct : 3.60;
   const start = frontT;
   // Match the tile edge to the bedroom door casing (A) or corridor opening (B).
-  const end = isB ? 3.43 : 3.234;
+  const end = isB ? livingDatumB.leftWallEndZ : 3.234;
   const top = 2.30;
   const wide = options.wideTile;
   const tileWidth = wide ? .60 : .80;
   const tileHeight = wide ? 1.20 : .40;
-  const face = wall+.015;
+  const face = isB?livingDatumB.finishLeft:wall+.015;
   const grout = mat(0xb0aba1,.91);
   box(.011,top,end-start,wall+.005,top/2,(start+end)/2,grout,shell,false);
 
   // Decorative sheet on the sofa side, within the actual partition.
-  const sofaWall=isB?12.48:7.20;
-  const sofaEnd=isB?2.58:3.39;
-  const sheet=mat(0xe1ded7,.80);
+  const sofaWall=isB?livingDatumB.rightStruct:7.20;
+  const sofaEnd=isB?livingDatumB.rightWallEndZ:3.39;
+  const sheet=mat(photo?0xe9e4de:0xe1ded7,.80);
   const reveal=mat(0xc3bfb9,.86);
   box(.014,top,sofaEnd-start,sofaWall-.005,top/2,(start+sofaEnd)/2,sheet,shell,false);
   const sheetWidth=(sofaEnd-start)/(isB?3:4);
   for(let z=start+sheetWidth;z<sofaEnd-.01;z+=sheetWidth){
-    box(.001,top,.002,sofaWall-.013,top/2,z,reveal,shell,false);
+    box(.001,top,.002,isB?livingDatumB.finishRight:sofaWall-.013,top/2,z,reveal,shell,false);
   }
 
   // Tile-scale aggregate and soft tonal variation, using a deterministic texture.
-  const tileCanvas=document.createElement('canvas');
-  tileCanvas.width=wide?512:1024;
-  tileCanvas.height=wide?1024:512;
-  const grain=tileCanvas.getContext('2d');
-  const base=grain.createLinearGradient(0,0,tileCanvas.width,tileCanvas.height);
-  base.addColorStop(0,'#d8d3c9');
-  base.addColorStop(.53,'#e5e0d8');
-  base.addColorStop(1,'#d9d5cd');
-  grain.fillStyle=base;
-  grain.fillRect(0,0,tileCanvas.width,tileCanvas.height);
-  let seed=8723;
-  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<12500;i++){
-    const x=random()*tileCanvas.width,y=random()*tileCanvas.height;
-    grain.fillStyle=i%3===0?'rgba(255,250,241,.28)':'rgba(87,76,62,.12)';
-    grain.fillRect(x,y,.45+random()*2,.35+random()*1.35);
-  }
-  const tileMap=new THREE.CanvasTexture(tileCanvas);
-  tileMap.colorSpace=THREE.SRGBColorSpace;
-  tileMap.anisotropy=8;
+  const tileMap=interiorTextures.get(`living-wall-tile/${Boolean(wide)}`,()=>{
+    const tileCanvas=document.createElement('canvas');
+    tileCanvas.width=wide?512:1024;
+    tileCanvas.height=wide?1024:512;
+    const grain=tileCanvas.getContext('2d');
+    const base=grain.createLinearGradient(0,0,tileCanvas.width,tileCanvas.height);
+    base.addColorStop(0,'#d8d3c9');
+    base.addColorStop(.53,'#e5e0d8');
+    base.addColorStop(1,'#d9d5cd');
+    grain.fillStyle=base;
+    grain.fillRect(0,0,tileCanvas.width,tileCanvas.height);
+    let seed=8723;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<12500;i++){
+      const x=random()*tileCanvas.width,y=random()*tileCanvas.height;
+      grain.fillStyle=i%3===0?'rgba(255,250,241,.28)':'rgba(87,76,62,.12)';
+      grain.fillRect(x,y,.45+random()*2,.35+random()*1.35);
+    }
+    const tileMap=new THREE.CanvasTexture(tileCanvas);
+    tileMap.colorSpace=THREE.SRGBColorSpace;
+    tileMap.anisotropy=8;
+    return tileMap;
+  });
   const tiles=[0xffffff,0xfaf9f6,0xf8f6f2,0xfdfcf9].map(color=>{
     const material=mat(color,.73);
     material.map=tileMap;
@@ -212,16 +226,25 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
   const tvW=isB?1.40:1.54, tvZ=fittingsZ;
   const bezel=mat(0x111218,.33);
   box(.045,tvW*.565,tvW,face+.028,1.28,tvZ,bezel,furniture,false);
-  const screenCanvas=document.createElement('canvas');
-  screenCanvas.width=512;screenCanvas.height=288;
-  const sc=screenCanvas.getContext('2d');
-  const gradient=sc.createLinearGradient(0,0,512,288);
-  gradient.addColorStop(0,'#24282d');gradient.addColorStop(.31,'#15171c');gradient.addColorStop(.68,'#0c1015');gradient.addColorStop(1,'#1a1d22');
-  sc.fillStyle=gradient;sc.fillRect(0,0,512,288);
-  sc.fillStyle='rgba(197,216,231,.045)';sc.fillRect(54,0,52,288);sc.fillRect(116,0,8,288);
-  const screenMap=new THREE.CanvasTexture(screenCanvas);
-  screenMap.colorSpace=THREE.SRGBColorSpace;
-  const screen=new THREE.Mesh(new THREE.PlaneGeometry(tvW-.014,tvW*.565-.014),new THREE.MeshBasicMaterial({map:screenMap,toneMapped:false}));
+  const screenMap=interiorTextures.get('living-tv',()=>{
+    const screenCanvas=document.createElement('canvas');
+    screenCanvas.width=512;screenCanvas.height=288;
+    const sc=screenCanvas.getContext('2d');
+    const gradient=sc.createLinearGradient(0,0,512,288);
+    gradient.addColorStop(0,'#24282d');gradient.addColorStop(.31,'#15171c');gradient.addColorStop(.68,'#0c1015');gradient.addColorStop(1,'#1a1d22');
+    sc.fillStyle=gradient;sc.fillRect(0,0,512,288);
+    sc.fillStyle='rgba(197,216,231,.045)';sc.fillRect(54,0,52,288);sc.fillRect(116,0,8,288);
+    const screenMap=new THREE.CanvasTexture(screenCanvas);
+    screenMap.colorSpace=THREE.SRGBColorSpace;
+    return screenMap;
+  });
+  const screenMaterial=photo
+    ? new THREE.MeshPhysicalMaterial({color:0x27292d,roughness:.16,metalness:.34,clearcoat:1,clearcoatRoughness:.09,map:screenMap})
+    : new THREE.MeshBasicMaterial({map:screenMap,toneMapped:false});
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(tvW-.014,tvW*.565-.014),screenMaterial);
+  if(photo){
+    screen.userData.noPhotoBatch=true;
+  }
   screen.position.set(face+.053,1.28,tvZ);
   screen.rotation.y=Math.PI/2;
   furniture.add(screen);
@@ -229,8 +252,8 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
 }
 
 // Ceiling fittings share the slab's coordinates, independent of the furniture scale.
-export function addLivingCeiling({THREE,box,cylinder,mat,ceiling,options,tx:trayX,tz:trayZ,tw:trayWidth,td:trayDepth}){
-  const white=mat(0xf1f0ec,.62);
+export function addLivingCeiling({THREE,box,cylinder,mat,ceiling,options,tx:trayX,tz:trayZ,tw:trayWidth,td:trayDepth,photo,interiorTextures}){
+  const white=mat(photo?0xf5f1eb:0xf1f0ec,.62);
   function light(x,y,z,color,intensity,range) {
     const glow=new THREE.PointLight(color,intensity,range,1.8);
     glow.position.set(x,y,z);
@@ -244,22 +267,25 @@ export function addLivingCeiling({THREE,box,cylinder,mat,ceiling,options,tx:tray
     for(const z of [trayZ-.32,trayZ,trayZ+.32]){
       box(.586,.017,.304,trayX,2.239,z,lens,ceiling,false);
     }
-    light(trayX,2.14,trayZ,0xfff6e8,2.45,4.3);
+    light(trayX,2.14,trayZ,0xfff6e8,photo?1.75:2.45,4.3);
     return {fan:null};
   }
 
   const led = new THREE.MeshStandardMaterial({color:0xffe2b0,emissive:0xffc16b,emissiveIntensity:2.3});
-  const washCanvas=document.createElement('canvas');
-  washCanvas.width=256;washCanvas.height=64;
-  const wash=washCanvas.getContext('2d');
-  const washGradient=wash.createLinearGradient(0,0,0,64);
-  washGradient.addColorStop(0,'rgba(255,208,138,.59)');
-  washGradient.addColorStop(.23,'rgba(255,204,133,.24)');
-  washGradient.addColorStop(1,'rgba(255,198,110,0)');
-  wash.fillStyle=washGradient;
-  wash.fillRect(0,0,256,64);
-  const washMap=new THREE.CanvasTexture(washCanvas);
-  washMap.colorSpace=THREE.SRGBColorSpace;
+  const washMap=interiorTextures.get('living-cove',()=>{
+    const washCanvas=document.createElement('canvas');
+    washCanvas.width=256;washCanvas.height=64;
+    const wash=washCanvas.getContext('2d');
+    const washGradient=wash.createLinearGradient(0,0,0,64);
+    washGradient.addColorStop(0,'rgba(255,208,138,.59)');
+    washGradient.addColorStop(.23,'rgba(255,204,133,.24)');
+    washGradient.addColorStop(1,'rgba(255,198,110,0)');
+    wash.fillStyle=washGradient;
+    wash.fillRect(0,0,256,64);
+    const washMap=new THREE.CanvasTexture(washCanvas);
+    washMap.colorSpace=THREE.SRGBColorSpace;
+    return washMap;
+  });
   const washMat=new THREE.MeshBasicMaterial({map:washMap,transparent:true,depthWrite:false,toneMapped:false});
   function coveEdge(length,x,z,rotation) {
     const edge = new THREE.Group();
@@ -285,10 +311,22 @@ export function addLivingCeiling({THREE,box,cylinder,mat,ceiling,options,tx:tray
       light(x-side*.42,2.17,z,0xffdda5,.50,2.8);
     }
   }
+  if(photo){
+    const detail=mat(0x474541,.46,.21);
+    const grilleZ=trayZ-trayDepth/2-.118;
+    box(1.18,.026,.182,trayX,2.279,grilleZ,white,ceiling,false);
+    box(1.035,.004,.062,trayX,2.264,grilleZ+.037,detail,ceiling,false);
+    for(let i=0;i<5;i++)box(1.046,.003,.002,trayX,2.265,grilleZ-.052+i*.012,detail,ceiling,false);
+    const bezel=mat(0xc8c5bf,.56,.18);
+    for(const dx of [-.83,.83])for(const dz of [-.74,.74])for(const pair of [-.057,.057]){
+      cylinder(.038,.038,.007,trayX+dx+pair,2.396,trayZ+dz,bezel,ceiling);
+      cylinder(.032,.033,.004,trayX+dx+pair,2.389,trayZ+dz,spotFace,ceiling);
+    }
+  }
   if(!options.fanInstalled)return {fan:null};
 
-  const coolWhite=mat(0xe4e7e5,.56);
-  const lower=mat(0xc0c6c5,.57);
+  const coolWhite=mat(photo?0xece9e2:0xe4e7e5,.56);
+  const lower=mat(photo?0xcfcac0:0xc0c6c5,.57);
   cylinder(.083,.054,.18,trayX,2.310,trayZ,white,ceiling);
   cylinder(.105,.094,.073,trayX,2.188,trayZ,coolWhite,ceiling);
   cylinder(.078,.070,.017,trayX,2.145,trayZ,lower,ceiling);

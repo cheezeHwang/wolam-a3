@@ -64,7 +64,38 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
   });
   const inputs = [...root.querySelectorAll('[data-option]')];
   let type, options, opened;
-  let date = initialDate, minutes = initialMinutes, include = true;
+  let date = initialDate, minutes = initialMinutes, include = true, aperture = 'front';
+  const sunPanel=$('sunPanel');
+  sunPanel.querySelector('.tour-panel-head p').textContent='시간대별 창 일조와 맑은 날 직사광 추정';
+  const sunTools=document.createElement('div');
+  sunTools.className='outlook-sun-tools';
+  sunTools.innerHTML=`
+    <label for="sunAperture">분석 창</label>
+    <select id="sunAperture">
+      <option value="front">거실 창</option><option value="allFront">전면 창 전체</option><option value="kitchen">주방 창</option>
+      <option value="bed1">침실1 창</option><option value="bed2">침실2 창</option><option value="bed3">침실3 창</option>
+    </select>
+    <button id="sunWinter" type="button">12월 22일 15:00</button>
+    <button id="sunPlay" type="button" aria-pressed="false">하루 재생</button>`;
+  sunPanel.querySelector('.sun-fields').before(sunTools);
+  const energy=document.createElement('div');
+  energy.className='outlook-energy';
+  energy.innerHTML=`
+    <span>현재 직사광 <strong id="sunWatts">—</strong></span>
+    <span>하루 직사광 에너지 <strong id="sunEnergy">—</strong></span>`;
+  sunPanel.querySelector('.sun-values').after(energy);
+  $('sunPercent').previousElementSibling.textContent='직사광 면적';
+  $('dailyCurve').setAttribute('aria-label','하루 동안 선택한 창에 직사광이 닿는 면적 비율');
+  Object.assign($('sunTime'),{max:1435,step:5});
+  sunPanel.querySelector('.sun-ticks span:last-child').textContent='23:55';
+  const playback=$('sunPlay');
+  let timer;
+  function stopSun(){
+    clearInterval(timer);
+    timer=undefined;
+    playback.setAttribute('aria-pressed','false');
+    playback.textContent='하루 재생';
+  }
 
   function close({focus = false} = {}) {
     if (!opened) return false;
@@ -88,6 +119,7 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
       opened = name;
       panel.hidden = false;
       tab.setAttribute('aria-expanded', 'true');
+      if(name==='sun')renderSun();
       panel.querySelector('.tour-close').focus({preventScroll: true});
     });
     panel.querySelector('.tour-close').addEventListener('click', () => close({focus: true}));
@@ -98,6 +130,7 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
 
   function syncSun() {
     $('includeB2').checked=include;
+    $('sunAperture').value=aperture;
     $('sunDate').value = date;
     const slider = $('sunTime');
     slider.value = minutes;
@@ -109,14 +142,16 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
 
   function applySun() {
     syncSun();
-    onSun(date, minutes, include);
+    onSun(date, minutes, include, aperture);
   }
 
   $('sunDate').addEventListener('change', event => {
+    stopSun();
     if (event.target.validity.valid) date = event.target.value;
     applySun();
   });
   $('sunTime').addEventListener('input', event => {
+    stopSun();
     minutes = Number(event.target.value);
     applySun();
   });
@@ -124,11 +159,35 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
     include=event.target.checked;
     applySun();
   });
+  $('sunAperture').addEventListener('change',event=>{
+    aperture=event.target.value;
+    applySun();
+  });
+  $('sunWinter').addEventListener('click',()=>{
+    stopSun();
+    date=date.slice(0,4)+'-12-22';
+    minutes=900;
+    applySun();
+  });
+  playback.addEventListener('click',()=>{
+    if(timer!==undefined){stopSun();return}
+    minutes=0;
+    playback.textContent='재생 정지';
+    playback.setAttribute('aria-pressed','true');
+    applySun();
+    timer=setInterval(()=>{
+      minutes+=5;
+      applySun();
+      if(minutes>=1435)stopSun();
+    },225);
+  });
   $('lakeJump').addEventListener('click',()=>{
     close({focus:true});
     onLake();
   });
   $('sunReset').addEventListener('click', () => {
+    stopSun();
+    aperture='front';
     include=true;
     date = initialDate;
     minutes = initialMinutes;
@@ -138,27 +197,42 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
   const degrees = value => Math.round(value) + '°';
   const plot=$('dailyCurve');
   plot.addEventListener('click',event=>{
+    stopSun();
     const r=plot.getBoundingClientRect();
-    minutes=Math.max(0,Math.min(143,Math.floor(144*(event.clientX-r.left)/r.width)))*10;
+    minutes=Math.max(0,Math.min(287,Math.floor(288*(event.clientX-r.left)/r.width)))*5;
     applySun();
   });
-  let lastCurve;
+  let sunReadout,lastCurve;
   function updateSun(readout) {
-    if(readout?.curve&&lastCurve!==readout.curve){
-      lastCurve=readout.curve;
-      const segments=lastCurve.map((v,i)=>`L${i} ${100-v}h1`).join('');
-      plot.innerHTML=`<svg viewBox="0 0 144 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100${segments}H144V100Z" fill="#eab75b"/><path d="M36 0V100M72 0V100M108 0V100" stroke="#536c60" stroke-opacity=".26" stroke-width=".48" stroke-dasharray="5 5"/></svg>`;
+    sunReadout=readout;
+    if(opened==='sun')renderSun();
+  }
+  function renderSun() {
+    const readout=sunReadout;
+    const curve=readout?.curve;
+    if(lastCurve!==curve){
+      lastCurve=curve;
+      if(curve){
+        const segments=curve.map((v,i)=>`L${i} ${100-v}h1`).join('');
+        plot.innerHTML=`<svg viewBox="0 0 144 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100${segments}H144V100Z" fill="#eab75b"/><path d="M36 0V100M72 0V100M108 0V100" stroke="#536c60" stroke-opacity=".26" stroke-width=".48" stroke-dasharray="5 5"/></svg>`;
+      }else plot.replaceChildren();
     }
     plot.style.setProperty('--now',Math.min(99.8,minutes/14.4)+'%');
     $('sunAltitude').textContent = readout ? degrees(readout.altitude) : '—';
     $('sunPercent').textContent = readout ? Math.round(readout.percent) + '%' : '—';
+    $('sunWatts').textContent=Number.isFinite(readout?.watts)?Math.max(0,Math.round(readout.watts))+' W/m²':'—';
+    const energy=readout?.energy;
+    $('sunEnergy').textContent=Number.isFinite(energy)?energy.toFixed(2)+' kWh/m²':'—';
     const duration=Math.round((readout?.hours||0)*60);
     $('sunHours').textContent=readout?Math.floor(duration/60)+'시간'+(duration%60?' '+duration%60+'분':''):'—';
-    $('lakeStatus').textContent=readout?.sight?.status||'—';
+    const sight=readout?.sight;
+    $('lakeStatus').textContent=sight?.status||'—';
     const delta=Math.round(readout?.withoutB2-readout?.withB2);
     const loss=n=>n?'−'+n:'0';
-    $('b2Delta').textContent=readout?.sight?
-      '반영 시 현재 직사광 '+loss(delta)+'%p · 하루 일조 '+loss(readout.lostMinutes)+'분':'—';
+    const energyLost=readout?.energyLost;
+    const lostEnergy=energyLost>=.005?' · 에너지 −'+energyLost.toFixed(2)+' kWh/m²':'';
+    $('b2Delta').textContent=sight?
+      '반영 시 현재 직사광 '+loss(delta)+'%p · 하루 일조 '+loss(readout.lostMinutes)+'분'+lostEnergy:'—';
     const levels=$('sunLevels');
     levels.hidden=!Number.isFinite(readout?.groundEL);
     if(!levels.hidden)levels.textContent='기준 지반고 '+readout.groundEL+'m · 이 층 바닥 약 '+readout.floorEL.toFixed(1)+'m';
@@ -166,8 +240,8 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
     direction.hidden = !readout;
     if (readout) {
       const azimuth = (readout.azimuth + 360) % 360;
-      const bearing = (readout.bearing + 360) % 360;
-      direction.textContent = '태양 방위 ' + degrees(azimuth) + ' · 거실 창 방향 ' + degrees(bearing) + ' (북 0°)';
+      const bearing = (readout.paneBearing + 360) % 360;
+      direction.textContent = '태양 방위 ' + degrees(azimuth) + ' · 창 방향 ' + degrees(bearing) + ' (북 0°)';
     }
   }
 
@@ -242,6 +316,7 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
   return {
     close, updateSun,
     reset(nextType) {
+      stopSun();
       if(type!==nextType){
         type=nextType;
         options=preset(type,true);
@@ -252,6 +327,14 @@ export function setupTourControls({onOptions, onSun, onLake, onRoom}) {
       updateSun(null);
       return options;
     },
-    getSun: () => [date, minutes, include],
+    getSun: () => [date, minutes, include, aperture],
+    setSunState(next){
+      stopSun();
+      if(next.date)date=next.date;
+      if(Number.isFinite(next.minutes))minutes=Math.max(0,Math.min(1435,Math.round(next.minutes/5)*5));
+      if(typeof next.include==='boolean')include=next.include;
+      if([...$('sunAperture').options].some(option=>option.value===next.aperture))aperture=next.aperture;
+      applySun();
+    },
   };
 }

@@ -1,76 +1,11 @@
 import * as THREE from 'three';
-import {westRoad, northRoad, eastRoad, wx, wz} from './levels.js';
+import {addTrafficLamps} from './traffic-lamps.js';
+import {carDistance,fadeDistance,trafficLanes,trafficTime} from './traffic-motion.js';
 import {grade} from './landscape.js';
 
-const cycle = 140;
-const fps = 4;
-const slots = cycle * fps;
-const pavement = .06;
-const fadeDistance = 22;
-const laneOffset = 2.65;
-const colors = [0xf3eee4, 0x354852, 0x9fa7aa, 0x355d78, 0x9c4944, 0x6c7460, 0x363534];
-
-function lane(path, reverse) {
-  const center = path.map(([x,z]) => new THREE.Vector3(wx(x),0,wz(z)));
-  if (reverse) center.reverse();
-  const points = center.map((p,i) => {
-    const dir = center[Math.min(i+1,center.length-1)].clone()
-      .sub(center[Math.max(0,i-1)]).normalize();
-    return p.clone().add(new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(laneOffset));
-  });
-  const knots = [points[0]];
-  for (let i=1; i<points.length-1; i++) {
-    for (const neighbor of [points[i-1],points[i+1]]) {
-      const delta = neighbor.clone().sub(points[i]);
-      knots.push(points[i].clone().add(delta.setLength(Math.min(5,delta.length()*.4))));
-    }
-  }
-  knots.push(points.at(-1));
-  const curve = new THREE.CatmullRomCurve3(knots);
-  curve.arcLengthDivisions = 1600;
-  return curve;
-}
-
-function makeSchedule() {
-  const roadways = [
-    [westRoad, 11.2, 6], [northRoad, 10, 5], [eastRoad, 8, 4]
-  ];
-  const cars = [];
-  const lanes = roadways.flatMap(([path,speed,count],road) => [false,true].map(reverse => {
-    const curve = lane(path,reverse);
-    const length = curve.getLength();
-    const samples = Array.from({length:slots}, (_,tick) => {
-      const d = tick*speed/fps;
-      return d<length ? curve.getPointAt(d/length) : null;
-    });
-    return {road,curve,length,speed,count,samples};
-  }));
-  for (let index=0; index<lanes.length; index++) {
-    const drive = lanes[index];
-    for (let i=0; i<drive.count; i++) {
-      // Pick departure times once, with clearance at conflicting junctions.
-      const target = Math.round((i+.21*index)*slots/drive.count) % slots;
-      for (let shift=0; shift<slots; shift++) {
-        const start = (target+shift)%slots;
-        const conflict = cars.some(other => {
-          if (drive === other.drive) {
-            const gap = Math.abs(start-other.start);
-            return Math.min(gap,slots-gap)<11*fps;
-          }
-          if (drive.road === other.drive.road) return false;
-          return drive.samples.some((point,tick) => {
-            const next = other.drive.samples[(tick+start-other.start+slots)%slots];
-            return point && next && point.distanceToSquared(next)<49;
-          });
-        });
-        if (conflict) continue;
-        cars.push({drive,start});
-        break;
-      }
-    }
-  }
-  return cars;
-}
+const pavement=.06;
+const colors=[0xf3eee4,0x354852,0x9fa7aa,0x355d78,0x9c4944,0x6c7460,0x363534,
+  0x6d232c,0xded3bd,0x376073,0x4c535e,0xa78160,0xecedf0,0x5a5c54];
 
 function shell(rings) {
   const positions=[], indices=[];
@@ -127,14 +62,16 @@ function fadeInstances(material) {
 }
 
 export function addTraffic(scene) {
-  const cars = makeSchedule();
+  const lanes = trafficLanes();
+  const cars = lanes.flatMap(drive=>drive.cars.map((_,slot)=>({drive,slot})));
   const group = new THREE.Group();
   group.name = 'Perimeter road traffic';
   scene.add(group);
+  const updateLamps=addTrafficLamps(group);
   const opacity = new THREE.InstancedBufferAttribute(new Float32Array(cars.length),1)
     .setUsage(THREE.DynamicDrawUsage);
   const parts = [];
-  function batch(geometry,material,painted=false) {
+  function batch(geometry,material) {
     geometry.setAttribute('trafficOpacity',opacity);
     fadeInstances(material);
     const batch = new THREE.InstancedMesh(geometry,material,cars.length);
@@ -142,21 +79,21 @@ export function addTraffic(scene) {
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(batch);
     parts.push(batch);
-    if(painted) cars.forEach((_,i)=>batch.setColorAt(i,new THREE.Color(colors[i%colors.length])));
+    return batch;
   }
   const paint = new THREE.MeshStandardMaterial({color:0xffffff,metalness:.18,roughness:.42});
   const glass = new THREE.MeshStandardMaterial({color:0x233b47,metalness:.35,roughness:.23});
   const rubber = new THREE.MeshStandardMaterial({color:0x242525,roughness:.88});
   const chrome = new THREE.MeshStandardMaterial({color:0x9da5a6,metalness:.48,roughness:.45});
   const lamp = new THREE.MeshStandardMaterial({color:0xf2f4e8,emissive:0x696b62,emissiveIntensity:.35});
-  const tail = new THREE.MeshStandardMaterial({color:0xb01f24,emissive:0x690c10,emissiveIntensity:.48});
+  const tail = new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x36080d,emissiveIntensity:.4});
   const box = (x,y,z,w,h,d) => new THREE.BoxGeometry(w,h,d).translate(x,y,z);
-  batch(combine([
+  const body=batch(combine([
     shell([[.24,.82,.82,2.02,-2.02],[.43,.91,.91,2.19,-2.13],[.76,.89,.89,2.1,-2.06],
       [.89,.80,.80,1.84,-1.88]]),
     shell([[1.30,.64,.64,.33,-1.09],[1.40,.59,.59,.22,-1.02]]),
     box(-.95,.98,.66,.22,.10,.21),box(.95,.98,.66,.22,.10,.21)
-  ]),paint,true);
+  ]),paint);
   batch(shell([[.84,.82,.82,1.12,-1.61],[1.30,.64,.64,.33,-1.09],
     [1.34,.60,.60,.27,-1.05]]),glass);
   const wheels = [], hubs = [];
@@ -167,7 +104,10 @@ export function addTraffic(scene) {
   batch(combine([...wheels,box(0,.48,2.17,.91,.17,.07)]),rubber);
   batch(combine(hubs),chrome);
   batch(combine([-1,1].map(x=>box(x*.65,.67,2.13,.29,.12,.085))),lamp);
-  batch(combine([-1,1].map(x=>box(x*.65,.65,-2.08,.27,.13,.085))),tail);
+  const tailLights=batch(combine([-1,1].map(x=>box(x*.65,.65,-2.08,.27,.13,.085))),tail);
+  const blink=new Uint8Array(cars.length).fill(255);
+  const tint=new THREE.Color();
+  const bodystyles=new Int16Array(cars.length).fill(-1);
 
   const shadowGeo = new THREE.PlaneGeometry(2.72,5.1).rotateX(-Math.PI/2);
   shadowGeo.setAttribute('trafficOpacity',opacity);
@@ -196,12 +136,27 @@ export function addTraffic(scene) {
   const orientation=new THREE.Matrix4();
 
   function update(elapsedSeconds) {
-    cars.forEach(({drive,start},i) => {
-      const {curve,length,speed} = drive;
-      const seconds = ((elapsedSeconds-start/fps)%cycle+cycle)%cycle;
-      const d = Math.min(seconds*speed,length);
-      const edge = Math.min(d,length-d);
-      opacity.setX(i,THREE.MathUtils.smoothstep(edge,0,fadeDistance));
+    const time=trafficTime(elapsedSeconds);
+    updateLamps(elapsedSeconds);
+    let count=0,changed=false,repainted=false;
+    cars.forEach(({drive,slot},i) => {
+      const {curve,length}=drive;
+      const d=carDistance(drive,slot,time);
+      const edge=Math.min(d,length-d);
+      if(edge<=0)return;
+      const instance=count++;
+      const color=i%colors.length;
+      if(bodystyles[instance]!==color){
+        bodystyles[instance]=color;repainted=true;
+        body.setColorAt(instance,tint.setHex(colors[color]));
+      }
+      const braking=Number(d>fadeDistance&&d<length-fadeDistance&&
+        carDistance(drive,slot,trafficTime(elapsedSeconds+.1))-d<.48);
+      if(blink[instance]!==braking){
+        blink[instance]=braking;changed=true;
+        tailLights.setColorAt(instance,tint.setHex(braking?0xff2826:0x932529));
+      }
+      opacity.setX(instance,THREE.MathUtils.smoothstep(edge,0,fadeDistance));
       curve.getPointAt(d/length,p);
       curve.getPointAt(Math.min(d+1.32,length)/length,ahead);
       curve.getPointAt(Math.max(d-1.32,0)/length,behind);
@@ -216,12 +171,16 @@ export function addTraffic(scene) {
       transform.scale.set(profile===0?1.08:.96+(i%3)*.035, profile===0?1.18:.95+(i%3)*.055,
         profile===0?1.08:.91+(i%4)*.045);
       transform.updateMatrix();
-      shadows.setMatrixAt(i,transform.matrix);
-      for (const mesh of parts) mesh.setMatrixAt(i,transform.matrix);
+      shadows.setMatrixAt(instance,transform.matrix);
+      for (const mesh of parts) mesh.setMatrixAt(instance,transform.matrix);
     });
+    if(changed)tailLights.instanceColor.needsUpdate=true;
+    if(repainted)body.instanceColor.needsUpdate=true;
     opacity.needsUpdate = true;
-    shadows.instanceMatrix.needsUpdate = true;
-    for (const mesh of parts) mesh.instanceMatrix.needsUpdate = true;
+    for(const mesh of [...parts,shadows]){
+      mesh.count=count;
+      mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   update(0);
   return update;
