@@ -111,3 +111,7 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 ## 2026-12-21 Gemini 후속 패치 4 기계 적용·배포본 재생성
 
 Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: 발코니 단올림 wet [13.605,width,1.775,2.52,-.03]의 variant 분기를 제거해 B 공통 적용, rect(13.59,14.45,1.72,2.48) 줄 제거. plan.js: bPlan 벽 M643 374V${balconyY} 세그먼트 제거. 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-2LO6NLCP, interior-EFCPX7QP, site-3JSUDMTI, chunk-Y7YIOWK4/IEOEYVST/UOVWUZUR; 구 main-SI7IV2YD·interior-IOSJP6NS·site-XWKNAM3W·chunk-IJUPF3R2 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,863 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 후속 패치 5 기계 적용·배포본 재생성
+
+Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: 발코니 단올림 wet [13.605,width,1.775,2.52,-.03]→[13.60,width,1.42,2.52,-.03], B 침실2·3 창호 개구부 variant 분기 제거([4.20,5.70,1.2,2.3],[6.87,8.07,1.2,2.3] 공통), rect(13.59,14.45,1.72,2.48) 복구 삽입. plan.js: bPlan walls에서 M636.7 374V${balconyY-3.5} 제거, thickWalls:`M637.8 374V${balconyY-3.5}` 추가, planSVG에서 walls 뒤 thickWalls를 선폭 9.25로 렌더링. 검증: 소스·번들 JS 71개 문법 통과, 반사 심볼 잔존 0건, planSVG 5종 출력 확인(B형 637.8 반영·636.7 제거), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-KKF6WXGG, interior-4YMKGIAO, site-3JSUDMTI, chunk-Y7YIOWK4/IEOEYVST/UOVWUZUR; 구 main-2LO6NLCP·interior-EFCPX7QP 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,941 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

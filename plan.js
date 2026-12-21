@@ -317,7 +317,8 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
       M481 143H519V${b2?50:45}M648 ${b2?50:43}V96M691 96H756M648 96H663
       M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
-      M636.7 374V${balconyY-3.5}M633.2 ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
+      M633.2 ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
+    thickWalls:`M637.8 374V${balconyY-3.5}`,
     voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],[698,251,52,40]],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
@@ -389,7 +390,7 @@ export function planSVG(type, activeRoom='', options={}) {
   const svg=`<svg class="floor-plan-svg" viewBox="${options.mirrored?-25:-70} -52 ${svgWidth} ${svgHeight}" width="100%" height="100%" aria-label="세대 평면도" xmlns="http://www.w3.org/2000/svg" font-family="Pretendard, Noto Sans KR, sans-serif">${defs}`+
     path(layout.silhouette,'none',0,'url(#plan-oak)')+rooms+
     '<g pointer-events="none">'+layout.voids.map(box=>rect(...box,'#777a72','#4c5049')).join('')+
-    path(layout.perimeter,'#343932',10)+path(layout.walls,'#343932',7)+
+    path(layout.perimeter,'#343932',10)+path(layout.walls,'#343932',7)+(layout.thickWalls?path(layout.thickWalls,'#343932',9.25):'')+
     layout.openings.join('')+layout.doors.join('')+
     dimension(layout.topMarks,layout.top,'x',-23)+
     dimension(layout.widthMarks,layout.widths,'x',layout.bottom+25)+
