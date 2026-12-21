@@ -133,3 +133,15 @@ plan.js 정합: 축 tick/widthMarks를 axisStops[0,3.5,6.36,axisLeft,axisRight,1
 보류(도면 확정 전 임의 변경 금지): 발코니 단올림 경계(P0-2)는 해칭 경계 치수가 도면에 명시되지 않아 현행 추정 경계(z=1.42)를 유지한다. 우물천장 후면 ALIGN(P1-4)은 trayRearTargetZ 3.465와 도면 ALIGN 3.430의 35mm 편차 기준면이 확정되지 않아 현상을 유지한다.
 
 검증: 소스 66개+번들 6개 node --check 통과, 반사 심볼 0건, planSVG 5종 출력, 로컬 서버 주요 경로 200. datum을 임시로 +100mm 이동시켜 3D(tx 10.52→10.62, 우측 벽 중심 12.41→12.51)·2D(거실 polygon 448.2→453.3px)·가구 bounds(batch ox 7.71→7.81, obstacle 12.32→12.42) 동반 이동을 CPU로 확인한 뒤 원복해 해시 일치를 확인했다. 기존 통과 수치(구조폭 3,600, 창턱 1,200~2,300, 소파 B 2,080/A 2,160, 아일랜드 이격 610) 불변. 배포본 재생성: modules/(main-NT4KUJ3E, interior-KSLGSXNT, site-3JSUDMTI, chunk-BGE5Q4L4/UOVWUZUR/Y7YIOWK4; 구 main-K3AEG4DL·interior-OSL2XGHP·chunk-IEOEYVST 제거 — 원격에서도 삭제 필요), preview.html, wolam-a3.html 3,419,051 bytes, wolam-a3.zip 81개 파일(datum.js 추가로 80→81, 도면 PDF 미포함, 전수 해시 일치). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Claude 직접 수정 (GPT e74de36 재검수 후속)
+
+P0-1 2D 소파 transform 회귀 수정: plan.js 거실 가구 문자열이 작은따옴표라 `${toX(livingDatumB.finishRight)}`가 보간되지 않던 것을 백틱 템플릿으로 교체. B1/B2 planSVG에서 translate(632.6 238.8) scale(-1.154 .922) 숫자화 확인(거실 polygon 448.2..633.2px 내부), 미보간 리터럴 0건. 수치 변경 없음(종전 정상값 632.6 복원).
+
+P0-3 datum 독립 필드 연동(수치 불변 범위): decor.js 라운지 bounds 앵커를 rightStruct→finishRight로 교체하고 authored 우단 4.61→4.598로 보정해 batch ox 7.71 불변(finishRight 단독 변경 시 3D 소파 동반 이동). photo-lounge.js centerX의 right-.012를 finishRight 참조로 교체(12.308 동일). shell.js 거실 좌벽 중심을 axisLeft→leftStruct-.10으로 교체(8.62 동일, leftStruct 단독 변경 시 벽 동반 이동). plan.js 2D 좌벽 M443을 toX(axisLeft)=443.0 산출로 교체. shell.js 샤프트 인접 rect/across의 14.45 리터럴 5곳을 SHAFT_B.x1로, entry.js -30 타일/분리대의 13.60/14.45/1.72/14.025를 SHAFT_B 산출로 교체(전부 동일값).
+
+보류 사유 재확인(로컬 도면 추출본 p147/p148 검독): 발코니 단올림은 p148에 1,740=895+845, 샤프트측 깊이 695, FL-75/단차 45·분리대 40이 확인되나 꺾인 해칭 경계의 모델 원점·마감면 XZ 매핑이 확정되지 않아 현행 추정 경계(z=1.42, 노출 0.255㎡) 유지. 우물천장은 p147에 전면 160+700=860, 폭 2,450(양측 600, 실내폭 3,650 기준), 깊이 B1 2,170이 확인되나 ALIGN 후면 3,430의 기준면(구조/마감, 전면 frontT 기준)이 확정되지 않아 후면 3,465 유지(편차 35mm). 임의 변경 금지.
+
+WORK_STATUS 창턱 근거는 GPT 검수에서 통과(I p141/185 침실2 index1, p142/186 침실3 index2, 창턱 1,200~상단 2,300)라 추가 보강 없음.
+
+검증: 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, planSVG 5종 출력·B 소파 위치 확인, 로컬 서버 주요 경로 200, 기존 통과 수치(구조폭 3,600, 소파 B 2,080/A 2,160, 아일랜드 이격 610, 창턱 1,200) 불변. 배포본 재생성: modules/(main-UY6CXBNP, interior-K5S2OQXB, site-3JSUDMTI, chunk-BGE5Q4L4/UOVWUZUR/Y7YIOWK4; 구 main-NT4KUJ3E·interior-KSLGSXNT 제거 — 원격에서도 삭제 필요), preview.html, wolam-a3.html, wolam-a3.zip 81개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

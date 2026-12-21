@@ -1,5 +1,6 @@
 import { fixtureMaterials, tiledFloor } from './fixture-materials.js';
 import { detailLaundry, pantryDetails } from './service-detail.js';
+import { SHAFT_B } from './datum.js';
 
 // Fixed fittings from the unit drawings. Coordinates are measured from the front-left corner.
 export function addEntry(ctx) {
@@ -318,8 +319,8 @@ export function addEntry(ctx) {
     const {width,depth}=ctx;
     if(isB){
       tiledFloor(ctx,service,.30,12.70,width,0,2.47,-.075);
-      tiledFloor(ctx,service,.30,13.60,14.45,1.42,1.72,-.03);
-      box(.85,.045,.04,14.025,-.0525,1.42,finishes.trim,furniture,false);
+      tiledFloor(ctx,service,.30,SHAFT_B.x0+.01,SHAFT_B.x1,1.42,SHAFT_B.z0,-.03);
+      box(SHAFT_B.x1-SHAFT_B.x0-.01,.045,.04,(SHAFT_B.x0+.01+SHAFT_B.x1)/2,-.0525,1.42,finishes.trim,furniture,false);
       tiledFloor(ctx,service,.30,12.80,width,5.53,depth,-.05);
     }else{
       tiledFloor(ctx,service,.30,6.91,9.19,6.04,8.14,-.075);

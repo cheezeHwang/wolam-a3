@@ -323,7 +323,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
     walls:`M81 50V141H100M134 143H177V50H81
       M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
       M481 143H519V${b2?50:45}M648 ${b2?50:43}V96M691 96H756M648 96H663
-      M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
+      M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M${toX(livingDatumB.axisLeft)} 374V199H435
       M${livingRightX} ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
     thickWalls:`M${livingWallCenterX} 374V${balconyY-3.5}`,thickWallStroke,livingRearY,livingDatumB,
     voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],shaftVoid],
@@ -333,7 +333,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실',`M${livingLeftX} 182H${livingRightX}V370H${livingLeftX}Z`,533,237,'<g transform="translate(${toX(livingDatumB.finishRight)} 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('거실',`M${livingLeftX} 182H${livingRightX}V370H${livingLeftX}Z`,533,237,`<g transform="translate(${toX(livingDatumB.finishRight)} 238.8) scale(-1.154 .922)">${lounge(0,0)}</g>`+'<g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
       room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,

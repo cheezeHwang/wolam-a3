@@ -26,7 +26,7 @@ export function artworkHaloMaterial(THREE,map) {
 
 export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures}) {
   const left=isB?LIVING_DATUM_B.finishLeft:3.60, right=isB?LIVING_DATUM_B.rightStruct:7.20;
-  const centerX=x=>(left+(isB?right-.012:right))/2+x-5.40;
+  const centerX=x=>(left+(isB?LIVING_DATUM_B.finishRight:right))/2+x-5.40;
   const group=new THREE.Group();
   furniture.add(group);
   // Frame-included sofa AABB, identical in both modes: B 2,080, A 2,160 long,

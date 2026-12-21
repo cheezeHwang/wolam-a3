@@ -98,7 +98,7 @@ export function buildUnit(c) {
   rect(0,.10,0,B?bRear:8.14);
   const cross=B?3.37:3.45, cuts=B?[3.5,6.36,LIVING_DATUM_B.axisLeft]:[7.3,9.86,12.72];
   along(3.5,frontT,B?4.55:4.36, .20,[[B?3.99:3.76,1]]);
-  if(B)along(livingDatumB.axisLeft,frontT,cross+.06,.20);
+  if(B)along(livingDatumB.leftStruct-.10,frontT,cross+.06,.20);
   else along(7.30,frontT,cross+.06,.20);
   if(!o.merged)along(cuts[1],frontT,cross,.12);
   const dw=H?1:.90;
@@ -131,12 +131,12 @@ export function buildUnit(c) {
     rect(bLivingRightStruct,bLivingRightStruct+livingDatumB.wallThickness,.12,2.58); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
     rect(SHAFT_B.x0,SHAFT_B.x1,SHAFT_B.z0,SHAFT_B.z1); // AD/PD shaft, shared with plan.js void
-    rect(14.45,width,0,3.76);
+    rect(SHAFT_B.x1,width,0,3.76);
     glazing(true,3.76,4.96,14.58,.26,1.08,1.48,'kitchen');
-    rect(14.45,width,4.96,5.77);
+    rect(SHAFT_B.x1,width,4.96,5.77);
     rect(12.61,12.8,5.42,depth);
-    across(12.8,14.45,5.445,.16,[[13.20,.8,2.1]]);
-    rect(14.45,width,6.77,depth);
+    across(12.8,SHAFT_B.x1,5.445,.16,[[13.20,.8,2.1]]);
+    rect(SHAFT_B.x1,width,6.77,depth);
     glazing(true,5.77,6.77,14.58,.26,.08,2.26,'utility');
     rect(12.8,14.45,depth-.25,depth);
     rect(pantry.face,pantry.right,pantry.hall,pantry.front);
