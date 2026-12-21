@@ -181,3 +181,9 @@ Gemini 수정 패치 4건을 기계 적용했다: interior.js texture()에서 c.
 KIM 지시(3D 옵션 제거·실사화 기본, 오프라인 다운로드 버튼 삭제)에 따라 Gemini 패치를 적용했다. index.html의 render-choice UI 2곳(세대 입장·실내)과 style.css 관련 선택자를 제거하고, 도움말을 실사화 기준으로 정리했으며(메타 설명·저장 문구 포함), 오프라인 HTML 다운로드 링크·문구를 삭제하고 소스 ZIP 다운로드만 유지했다. main.js는 buildInterior의 photo=true 고정, INTERIOR_STAGES.basic 삭제(로딩 퍼센트는 photo 단계만), sharedLink에서 renderControls.lockPhotoMode() 호출로 바꿨다. render-controls.js는 lockPhotoMode() 추가, setMode가 항상 photo로 강제, 저장된 3d 모드 무시, renderQuality 항상 표시, 패널·설정·측정 등 요소 null 안전 가드를 최소 보강했다.
 
 검증(실사화 관련만): 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, render-choice/오프라인 HTML 저장 잔존 0건(index/preview/wolam-a3.html/style/main), ZIP 다운로드 링크 유지 확인, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-4UTQ2SEI/interior-74VSTY63/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4; 구 main-OMI4J4EI 제거 — 원격에서도 삭제 필요, preview.html, wolam-a3.html 3,427,234 bytes, wolam-a3.zip 81개 파일 2,095,186 bytes·도면 PDF 미포함·CRC 정상). 실기기 확인 필요. GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 이용안내 저장 섹션 삭제
+
+KIM 지시(이용안내 아래쪽 오프라인 파일 저장도 삭제)에 따라 index.html #help의 .sources.downloads(모델하우스 저장) 섹션 전체(소스 코드 ZIP 저장 링크 포함)를 삭제했다.
+
+검증(실사화 관련만): 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, sources downloads/모델하우스 저장/소스 코드 ZIP 저장 잔존 0건(index/preview/wolam-a3.html 및 zip 내 index.html), 로컬 서버 주요 경로 200, 배포본 재생성(modules main-Z3YVJ4JQ/interior-74VSTY63/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4; 구 main-4UTQ2SEI 제거 — 원격에서도 삭제 필요, preview.html, wolam-a3.html 3,426,991 bytes, wolam-a3.zip 81개 파일 2,099,341 bytes·도면 PDF 미포함·CRC 정상·전수 해시 일치). 실기기 확인 필요. GitHub 푸시는 메인 에이전트가 수행한다.
