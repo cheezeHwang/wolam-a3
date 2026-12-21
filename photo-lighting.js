@@ -178,6 +178,7 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
           #include <lights_fragment_end>
         `);
       };
+      material.needsUpdate=true;
     }
   });
 

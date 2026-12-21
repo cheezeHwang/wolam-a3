@@ -70,8 +70,8 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   M.brass.metalness = .68;
   M.brass.roughness = .30;
   const texture = (kind) => interiorTextures.get(kind, () => {
-    const size=kind==='wood'?512:256; const cvs=document.createElement('canvas'); cvs.width=cvs.height=size; const scale=size/512; c.scale(scale,scale);
-    const c=cvs.getContext('2d');
+    const size=kind==='wood'?512:256; const cvs=document.createElement('canvas'); cvs.width=cvs.height=size; const scale=size/512;
+    const c=cvs.getContext('2d'); c.scale(scale,scale);
     let seed=979;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     c.fillStyle=kind==='wood'?'#e6e2db':kind==='rug'?'#d9cfbc':kind==='linen'?'#e9e4d8':'#ddd6c9'; c.fillRect(0,0,512,512);
@@ -231,6 +231,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       data[i]=0x34;data[i+1]=0x26;data[i+2]=0x18;data[i+3]=Math.round(255*alpha*alpha*(3-2*alpha));
     }
     const map=new THREE.DataTexture(data,size,size);
+    map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;
     map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
     return map;
   });
@@ -257,12 +258,13 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   let photoStage=photo?1:0, photoStageFrame=0;
   const renderSize=new THREE.Vector2();
   const ahead=new THREE.Vector3();
+  const photoCtx={...ctx,apertures:ctx.apertures||ctx.windows};
   function ensurePhotoStage2(){
     if(!photo||photoStage>=2||disposed)return;
     photoStage=2;
     environment=session.getPhotoEnvironment();
     photoRenderer=session.getPhotoRenderer();
-    photoLighting=setupPhotoLighting(scene,environment,ctx,sign,[shell,fittings,furniture,ceiling]);
+    photoLighting=setupPhotoLighting(scene,environment,photoCtx,sign,[shell,fittings,furniture,ceiling]);
     fixtures=createFixtureLighting(scene,[fittings,furniture,ceiling]);
     illuminate();
     dirty=true;

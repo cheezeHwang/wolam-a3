@@ -151,3 +151,9 @@ WORK_STATUS 창턱 근거는 GPT 검수에서 통과(I p141/185 침실2 index1, 
 KIM 지시로 메인 코딩을 Gemini로 되돌리고, 실사화 페이지 진입 로딩 최소화(목표 2초)만 검증 대상으로 삼았다(GPT 검토 생략). Gemini 패치 항목을 적용했다: photo-lighting.js buildApertureData/buildLampData 유니폼 배열화(창호 16·램프 12 고정, customProgramCacheKey에서 signature 제거해 프로그램 공유), createFixtureLighting fixedSlots(6 고정)+refresh 캐시, photo-batching.js mergeBoxes 분리·부모 중복 제거, photo-renderer.js projParams 캐시, interior-session.js getPhotoEnvironment/getPhotoRenderer 분리, interior.js DataTexture 그림자·공유 재질(잎/커튼/액자 톤)·텍스처 생성 축소·progressive Stage1(직접 렌더 첫 프레임)/Stage2(다음 프레임 PMREM·AO·irradiance·fixture)·perf 훅(window.__wolamPerf marks)·각종 가드, main.js startPerf·loadingFrame 1rAF·drawMini 지연/합치기·buildInterior 초기값(initialFurniture/initialFan/initialNight) 전달·syncFan 가드.
 
 검증(실사화 관련만): 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-PPLGAFWK/interior-WVUMHFIW/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4, preview.html, wolam-a3.html, wolam-a3.zip 81개 파일·도면 PDF 미포함·CRC 정상). 헤드리스 Chromium(/opt/meta-chromium)은 Hatch WebGL domain policy로 기동이 차단돼 #photo 진입 window.__wolamPerf marks는 미실측이다. 2초 목표 달성 여부는 실기기에서 window.__wolamPerf.marks(photo-first-frame/photo-stage2)로 확인해야 한다. GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 수정 패치 4건 적용·배포본 재생성
+
+Gemini 수정 패치 4건을 기계 적용했다: interior.js texture()에서 c.scale(scale,scale)를 const c=cvs.getContext('2d') 뒤로 이동(TDZ 크래시 수정), shadeMap DataTexture에 magFilter/minFilter=THREE.LinearFilter 추가, ensurePhotoStage2 앞에 photoCtx={...ctx,apertures:ctx.apertures||ctx.windows} 스냅샷을 두고 setupPhotoLighting에 ctx 대신 photoCtx 전달, photo-lighting.js 재질 패치 블록 끝에 material.needsUpdate=true 추가.
+
+검증(실사화 관련만): 소스+번들 JS node --check 통과, 반사 심볼 0건, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-LVJPNS4W/interior-JKKUIBRV/site-XOOB6JJL/chunk-XILK5OK2·EXE4TZJ4·TGIRHSQ6, preview.html, wolam-a3.html, wolam-a3.zip 81개 파일·도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
