@@ -303,8 +303,8 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
 function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
   const k=756/14.71, toX=m=>+(m*k).toFixed(1), toY=z=>+(374-z*k).toFixed(1);
-  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,trayRearTargetZ:3.465};
-  const livingRightX=toX(livingDatumB.rightStruct), livingWallCenterX=toX(livingDatumB.rightStruct+livingDatumB.wallThickness/2), thickWallStroke=+(livingDatumB.wallThickness*k).toFixed(2), livingRearY=toY(2.52);
+  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,rearZ:b2?6.31:6.465,trayRearTargetZ:3.465};
+  const livingRightX=toX(livingDatumB.rightStruct), livingWallCenterX=toX(livingDatumB.rightStruct+livingDatumB.wallThickness/2), thickWallStroke=+(livingDatumB.wallThickness*k).toFixed(2), livingRearY=toY(livingDatumB.rearZ);
   const rear = b2 ? 50 : 41;
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;

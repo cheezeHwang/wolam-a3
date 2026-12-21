@@ -27,7 +27,7 @@ export function buildUnit(c) {
   wet.push(...(B?[[13.60,width,1.42,2.52,-.03],[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
   const bRear=variant?6.31:6.465;
-  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,trayRearTargetZ:3.465};
+  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,rearZ:bRear,trayRearTargetZ:3.465};
   const bLivingLeftStruct=livingDatumB.leftStruct, bLivingRightStruct=livingDatumB.rightStruct; // B living 3,600 (2023 plan p.132/176)
   const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
   for(const r of footprintRects){
@@ -97,7 +97,7 @@ export function buildUnit(c) {
   rect(0,.10,0,B?bRear:8.14);
   const cross=B?3.37:3.45, cuts=B?[3.5,6.36,8.62]:[7.3,9.86,12.72];
   along(3.5,frontT,B?4.55:4.36, .20,[[B?3.99:3.76,1]]);
-  if(B)along(8.62,frontT,cross+.06,.20);
+  if(B)along(livingDatumB.axisLeft,frontT,cross+.06,.20);
   else along(7.30,frontT,cross+.06,.20);
   if(!o.merged)along(cuts[1],frontT,cross,.12);
   const dw=H?1:.90;
@@ -127,7 +127,7 @@ export function buildUnit(c) {
     rect(0,3.58,6.11,bRear);rect(3.41,4.34,4.47,bRear);
     rect(7.06,7.2,6.11,bRear);
     rect(7.13,12.72,6.11,bRear);rect(9.4,10.18,4.5,6.11);
-    rect(bLivingRightStruct,bLivingRightStruct+.18,.12,2.58); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
+    rect(bLivingRightStruct,bLivingRightStruct+livingDatumB.wallThickness,.12,2.58); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
     rect(13.59,14.45,1.72,2.48);
     rect(14.45,width,0,3.76);
@@ -188,5 +188,5 @@ export function buildUnit(c) {
     cap(tx-tw/2,tx+tw/2,0,tz-td/2);cap(tx-tw/2,tx+tw/2,tz+td/2,depth);
     cap(tx-tw/2,tx+tw/2,tz-td/2,tz+td/2,2.4);
   }
-  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td,livingDatumB,trayRearTargetZ:livingDatumB.trayRearTargetZ};
+  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td,livingDatumB:B?livingDatumB:null,trayRearTargetZ:B?livingDatumB.trayRearTargetZ:null};
 }

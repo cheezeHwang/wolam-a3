@@ -106,7 +106,7 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 
 ## 2026-12-21 Gemini 후속 패치 3 기계 적용·배포본 재생성
 
-Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: B1(variant=false) 발코니 단올림 구역 wet [13.605,width,1.775,2.52,-.03]을 B 배열 앞에 추가, B 침실1 창호 개구부를 variant 분기(B2 [4.20,5.70,1] 유지, B1 [4.20,5.70,1.2,2.3]). 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-SI7IV2YD, interior-IOSJP6NS, site-XWKNAM3W, chunk-IJUPF3R2/IEOEYVST/UOVWUZUR; 구 main-Q4LPCEW7·interior-2DGUB5AT·site-52BGAQ2A·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,911 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: B1(variant=false) 발코니 단올림 구역 wet [13.605,width,1.775,2.52,-.03]을 B 배열 앞에 추가, B 침실2(index 1; 기존 침실1 오기 정정, 근거 I p.141/185) 창호 개구부를 variant 분기(B2 [4.20,5.70,1] 유지, B1 [4.20,5.70,1.2,2.3]). 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-SI7IV2YD, interior-IOSJP6NS, site-XWKNAM3W, chunk-IJUPF3R2/IEOEYVST/UOVWUZUR; 구 main-Q4LPCEW7·interior-2DGUB5AT·site-52BGAQ2A·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,911 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
 
 ## 2026-12-21 Gemini 후속 패치 4 기계 적용·배포본 재생성
 
@@ -119,3 +119,7 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 ## 2026-12-21 Gemini 후속 패치 6 기계 적용·배포본 재생성
 
 Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: livingDatumB 상수 도입(bRear 분리, bLivingLeft/RightStruct=datum 값), return에 livingDatumB·trayRearTargetZ 추가. plan.js: bPlan에 k/toX/toY/livingDatumB 헬퍼, walls M633.2→M${livingRightX}, thickWalls M637.8→M${livingWallCenterX}, thickWallStroke/livingRearY 추가, 거실 H633→H${livingRightX}, 렌더링 stroke layout.thickWallStroke||9.25. 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, planSVG 5종 출력 확인(B형 637.8·633.2 반영), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-XR2J4MHE, interior-DJGSAWRD, site-3MPAMXUT, chunk-IOTH6MAJ/IEOEYVST/UOVWUZUR; 구 main-KKF6WXGG·interior-4YMKGIAO·site-3JSUDMTI·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,418,558 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 후속 패치 7 기계 적용·배포본 재생성
+
+Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: livingDatumB에 rearZ:bRear 추가, along(8.62→livingDatumB.axisLeft), 거실 우측 벽 rect +.18→+livingDatumB.wallThickness, return livingDatumB/trayRearTargetZ를 B 분기(null)로 변경. plan.js: livingDatumB에 rearZ:b2?6.31:6.465 추가, livingRearY=toY(2.52)→toY(livingDatumB.rearZ). entry.js: B형 실사화 타일에 단올림 구역 tiledFloor(13.60–14.45, 1.42–1.72, -.03)와 분리대 box(.85,.045,.04,14.025,-.0525,1.42,finishes.trim) 추가. WORK_STATUS.md 후속 패치 3 기록의 침실1 오기를 침실2(index 1, 근거 I p.141/185)로 정정. 검증: 소스·번들 JS 71개 문법 통과, 반사 심볼 잔존 0건, planSVG 5종 출력 확인, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-K3AEG4DL, interior-OSL2XGHP, site-3JSUDMTI, chunk-Y7YIOWK4/IEOEYVST/UOVWUZUR; 구 main-XR2J4MHE·interior-DJGSAWRD·site-3MPAMXUT·chunk-IOTH6MAJ 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,418,705 bytes, wolam-a3.zip 80개 파일 2,088,735 bytes(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

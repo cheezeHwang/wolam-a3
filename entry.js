@@ -318,6 +318,8 @@ export function addEntry(ctx) {
     const {width,depth}=ctx;
     if(isB){
       tiledFloor(ctx,service,.30,12.70,width,0,2.47,-.075);
+      tiledFloor(ctx,service,.30,13.60,14.45,1.42,1.72,-.03);
+      box(.85,.045,.04,14.025,-.0525,1.42,finishes.trim,furniture,false);
       tiledFloor(ctx,service,.30,12.80,width,5.53,depth,-.05);
     }else{
       tiledFloor(ctx,service,.30,6.91,9.19,6.04,8.14,-.075);
