@@ -2,7 +2,7 @@ import {addCoffee} from './photo-coffee.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures}) {
-  const left=isB?8.735:3.60, right=isB?12.397:7.20;
+  const left=isB?8.735:3.60, right=isB?12.32:7.20;
   const centerX=x=>(left+(isB?right-.012:right))/2+x-5.40;
   const group=new THREE.Group();
   furniture.add(group);
@@ -11,7 +11,7 @@ export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,int
   // Previously only bouclé/piping were scaled, leaving the plinth frame at
   // its authored 2,270 length.
   const sofaLength=isB?2.08:2.16, sofaEnd=isB?2.63:2.78;
-  const sofaBack=isB?12.385:7.188, sofaCenterZ=sofaEnd-sofaLength/2;
+  const sofaBack=isB?12.308:7.188, sofaCenterZ=sofaEnd-sofaLength/2;
   const authoredBlockers=[];
   addSofa({THREE,mat,interiorTextures,furniture:group,
     blocker:(x,z,w,d)=>authoredBlockers.push([x,z,w,d])});

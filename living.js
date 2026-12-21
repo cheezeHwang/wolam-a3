@@ -146,7 +146,7 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
   box(.011,top,end-start,wall+.005,top/2,(start+end)/2,grout,shell,false);
 
   // Decorative sheet on the sofa side, within the actual partition.
-  const sofaWall=isB?12.397:7.20;
+  const sofaWall=isB?12.32:7.20;
   const sofaEnd=isB?2.58:3.39;
   const sheet=mat(photo?0xe9e4de:0xe1ded7,.80);
   const reveal=mat(0xc3bfb9,.86);

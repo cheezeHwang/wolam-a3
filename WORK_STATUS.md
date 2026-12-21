@@ -91,3 +91,7 @@ Gemini(메인 개발자)가 작성한 패치를 Muse가 임의 수정 없이 기
 ## 2026-12-21 Gemini 2차 패치 기계 적용·배포본 재생성
 
 Gemini(메인 개발자) 2차 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. living.js: 3D 소파 메쉬를 sofaGroup으로 분리해 AABB 높이 811mm(실사화와 동일)로 스케일, 액자 1,600×680mm·aura 2,295×1,230mm로 통일. plan.js: 2D 평면도 침실1 창호 시작 위치를 A2만 41, 그 외 46으로 분기. blocker는 obstacles 배열에만 기록하고 furniture에 메쉬를 추가하지 않음을 확인했다(interior.js). 검증: 소스 JS 65개·번들 6개 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-THN2KY2P, interior-WW4PLP7W, site-52BGAQ2A, chunk 3개; 미변경 청크 해시 기존 일치 확인)와 preview.html, wolam-a3.html, wolam-a3.zip(80개 파일, 도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 안 A 패치 기계 적용·배포본 재생성
+
+도면 상충(B 거실 폭: 2023.01 건축 평면도 p.132/176의 3,600mm vs 2022.10 인테리어 입면·천장 p.139/147/183/191의 3,650mm)에 대해 KIM이 안 A(2023 평면도 3,600mm 기준 통일)를 선택했고, Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: 마감면 상수(bLivingLeftFinish/bLivingRightFinish) 제거, bLivingRightStruct=bLivingLeftStruct+3.60(8.72→12.32), B 침실1 창호 개구부 [.80,3.20]→[.70,3.10], 우물천장 tw/td 분리 후 tx=B 구조 중심(10.52), tz=B frontT+.86+td/2(frontT 동일 스코프 확인). living.js 소파벽 12.397→12.32, photo-lounge.js right 12.397→12.32·sofaBack 12.385→12.308, decor.js 라운지 bounds 8.735–12.397→8.72–12.32, plan.js bPlan windowLine 46→36·477→471. 검증: 소스 JS 65개·번들 6개 문법 통과, 반사 심볼 잔존 0건(소스·배포본), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-TQEV5W6D, interior-WTIXH6LD, site-52BGAQ2A, chunk 3개; 구 main-THN2KY2P·interior-WW4PLP7W 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,823 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

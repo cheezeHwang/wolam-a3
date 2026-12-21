@@ -335,7 +335,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       room('실외기실',`M652 6H${acWall-4}V92H652Z`,696,34,equipment(659,47),'plan-tile',true),
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],
-    openings:[windowLine(46,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(477,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
+    openings:[windowLine(36,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(471,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
     doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,245,29,180,true)],
     widthMarks:[0,180,327,443,643,756],
     widths:['3,500','2,860','2,260','3,885','2,205'],
