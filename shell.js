@@ -1,4 +1,5 @@
 import {pantryLayout} from './pantry.js';
+import {LIVING_DATUM_B,SHAFT_B} from './datum.js';
 import {photoWindow} from './outlook-window.js';
 // Metres. Origin is the left end of the front datum. Depth increases towards the kitchen.
 // Unit sheets 9/57/84/132/176 and the corresponding room elevations (July 2023).
@@ -27,7 +28,7 @@ export function buildUnit(c) {
   wet.push(...(B?[[13.60,width,1.42,2.52,-.03],[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
   const bRear=variant?6.31:6.465;
-  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,rearZ:bRear,trayRearTargetZ:3.465};
+  const livingDatumB={...LIVING_DATUM_B,rearZ:bRear};
   const bLivingLeftStruct=livingDatumB.leftStruct, bLivingRightStruct=livingDatumB.rightStruct; // B living 3,600 (2023 plan p.132/176)
   const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
   for(const r of footprintRects){
@@ -84,7 +85,7 @@ export function buildUnit(c) {
     }
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
-  const openings=B?[[.80,3.20],[4.20,5.70,1.2,2.3],[6.87,8.07,1.2,2.3],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
+  const openings=B?[[.80,3.20],[4.20,5.70,1.2,2.3],[6.87,8.07,1.2,2.3],[LIVING_DATUM_B.openingLeft,LIVING_DATUM_B.openingRight],[13.615,14.415,1.10,2.10]]:
     [[variant?.80:.90,variant?3.20:3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]] // bed1 window: A2 only shifted -100 (plan p.84); A1/A-H p.9/57;
   const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
   const frontT=(B?.435:.465)-(variant?.05:0);
@@ -95,7 +96,7 @@ export function buildUnit(c) {
   }
   rect(prev,width,0,frontT);
   rect(0,.10,0,B?bRear:8.14);
-  const cross=B?3.37:3.45, cuts=B?[3.5,6.36,8.62]:[7.3,9.86,12.72];
+  const cross=B?3.37:3.45, cuts=B?[3.5,6.36,LIVING_DATUM_B.axisLeft]:[7.3,9.86,12.72];
   along(3.5,frontT,B?4.55:4.36, .20,[[B?3.99:3.76,1]]);
   if(B)along(livingDatumB.axisLeft,frontT,cross+.06,.20);
   else along(7.30,frontT,cross+.06,.20);
@@ -129,7 +130,7 @@ export function buildUnit(c) {
     rect(7.13,12.72,6.11,bRear);rect(9.4,10.18,4.5,6.11);
     rect(bLivingRightStruct,bLivingRightStruct+livingDatumB.wallThickness,.12,2.58); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
-    rect(13.59,14.45,1.72,2.48);
+    rect(SHAFT_B.x0,SHAFT_B.x1,SHAFT_B.z0,SHAFT_B.z1); // AD/PD shaft, shared with plan.js void
     rect(14.45,width,0,3.76);
     glazing(true,3.76,4.96,14.58,.26,1.08,1.48,'kitchen');
     rect(14.45,width,4.96,5.77);

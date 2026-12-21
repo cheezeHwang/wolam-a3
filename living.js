@@ -1,4 +1,5 @@
 import {addPhotoLounge,artworkHaloTexture,artworkHaloMaterial} from './photo-lounge.js';
+import {LIVING_DATUM_B} from './datum.js';
 
 export function addLiving(ctx) {
   if(ctx.photo){
@@ -124,7 +125,7 @@ export function addLiving(ctx) {
 
 // Porcelain tiles per art-wall detail sheets I-065, I-115, I-165, I-215 and I-265.
 export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,frontT,options,shell,furniture,photo,interiorTextures}){
-  const wall = isB ? 8.72 : 3.60;
+  const wall = isB ? LIVING_DATUM_B.leftStruct : 3.60;
   const start = frontT;
   // Match the tile edge to the bedroom door casing (A) or corridor opening (B).
   const end = isB ? 3.43 : 3.234;
@@ -137,7 +138,7 @@ export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,front
   box(.011,top,end-start,wall+.005,top/2,(start+end)/2,grout,shell,false);
 
   // Decorative sheet on the sofa side, within the actual partition.
-  const sofaWall=isB?12.32:7.20;
+  const sofaWall=isB?LIVING_DATUM_B.rightStruct:7.20;
   const sofaEnd=isB?2.58:3.39;
   const sheet=mat(photo?0xe9e4de:0xe1ded7,.80);
   const reveal=mat(0xc3bfb9,.86);

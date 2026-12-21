@@ -1,5 +1,6 @@
 import {finishFor} from './fridge-finish.js';
 import {pantryLayout} from './pantry.js';
+import {LIVING_DATUM_B,SHAFT_B} from './datum.js';
 const rect = (x, y, w, h, fill, stroke = 'none', radius = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${radius}"/>`;
 const path = (d, stroke, width = 1, fill = 'none') =>
@@ -303,8 +304,11 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
 function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
   const k=756/14.71, toX=m=>+(m*k).toFixed(1), toY=z=>+(374-z*k).toFixed(1);
-  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,rearZ:b2?6.31:6.465,trayRearTargetZ:3.465};
+  const livingDatumB={...LIVING_DATUM_B,rearZ:b2?6.31:6.465};
+  const livingLeftX=toX(livingDatumB.leftStruct); // living polygon spans structural faces (leftStruct..rightStruct)
   const livingRightX=toX(livingDatumB.rightStruct), livingWallCenterX=toX(livingDatumB.rightStruct+livingDatumB.wallThickness/2), thickWallStroke=+(livingDatumB.wallThickness*k).toFixed(2), livingRearY=toY(livingDatumB.rearZ);
+  const axisStops=[0,3.5,6.36,livingDatumB.axisLeft,livingDatumB.axisRight,14.71];
+  const shaftVoid=[toX(SHAFT_B.x0),toY(SHAFT_B.z1),+((SHAFT_B.x1-SHAFT_B.x0)*k).toFixed(1),+((SHAFT_B.z1-SHAFT_B.z0)*k).toFixed(1)];
   const rear = b2 ? 50 : 41;
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;
@@ -322,14 +326,14 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
       M${livingRightX} ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
     thickWalls:`M${livingWallCenterX} 374V${balconyY-3.5}`,thickWallStroke,livingRearY,livingDatumB,
-    voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],[698,251,52,40]],
+    voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],shaftVoid],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
       ...(merged ? [room('침실2','M184 201H439V370H184Z',312,242,study(216,253)+nursery(342,253))] : [
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실',`M447 182H${livingRightX}V370H447Z`,533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('거실',`M${livingLeftX} 182H${livingRightX}V370H${livingLeftX}Z`,533,237,'<g transform="translate(${toX(livingDatumB.finishRight)} 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
       room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,
@@ -339,10 +343,10 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       room('실외기실',`M652 6H${acWall-4}V92H652Z`,696,34,equipment(659,47),'plan-tile',true),
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],
-    openings:[windowLine(41,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(471,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
+    openings:[windowLine(41,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(toX(livingDatumB.openingLeft),374,+((livingDatumB.openingRight-livingDatumB.openingLeft)*k).toFixed(1)),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
     doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,balconyY,29,180,true)],
-    widthMarks:[0,180,327,443,643,756],
-    widths:['3,500','2,860','2,260','3,885','2,205'],
+    widthMarks:axisStops.map(toX),
+    widths:axisStops.slice(1).map((stop,i)=>Math.round((stop-axisStops[i])*1000).toLocaleString('en-US')),
     overallWidth:'14,710',
     topMarks:[0,86,175,220,308,366,481,521,647,b2?743:750,756],
     top:['1,670','1,740','860','1,720','1,140','2,240','770','2,450',b2?'1,875':'2,010',''],

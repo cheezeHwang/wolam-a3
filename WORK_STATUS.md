@@ -106,7 +106,7 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 
 ## 2026-12-21 Gemini 후속 패치 3 기계 적용·배포본 재생성
 
-Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: B1(variant=false) 발코니 단올림 구역 wet [13.605,width,1.775,2.52,-.03]을 B 배열 앞에 추가, B 침실2(index 1; 기존 침실1 오기 정정, 근거 I p.141/185) 창호 개구부를 variant 분기(B2 [4.20,5.70,1] 유지, B1 [4.20,5.70,1.2,2.3]). 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-SI7IV2YD, interior-IOSJP6NS, site-XWKNAM3W, chunk-IJUPF3R2/IEOEYVST/UOVWUZUR; 구 main-Q4LPCEW7·interior-2DGUB5AT·site-52BGAQ2A·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,911 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: B1(variant=false) 발코니 단올림 구역 wet [13.605,width,1.775,2.52,-.03]을 B 배열 앞에 추가, B 침실2(index 1; 기존 침실1 오기 정정, 근거 I p.141/185) 창호 개구부를 variant 분기(B2 [4.20,5.70,1] 유지, B1 [4.20,5.70,1.2,2.3])했다. 이후 후속 패치 5에서 침실3(index 2, 근거 I p.142/186)도 포함해 B1/B2 침실2·3 모두 창턱 1,200~상단 2,300mm로 공통화됐다. 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-SI7IV2YD, interior-IOSJP6NS, site-XWKNAM3W, chunk-IJUPF3R2/IEOEYVST/UOVWUZUR; 구 main-Q4LPCEW7·interior-2DGUB5AT·site-52BGAQ2A·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,911 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
 
 ## 2026-12-21 Gemini 후속 패치 4 기계 적용·배포본 재생성
 
@@ -123,3 +123,13 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 ## 2026-12-21 Gemini 후속 패치 7 기계 적용·배포본 재생성
 
 Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: livingDatumB에 rearZ:bRear 추가, along(8.62→livingDatumB.axisLeft), 거실 우측 벽 rect +.18→+livingDatumB.wallThickness, return livingDatumB/trayRearTargetZ를 B 분기(null)로 변경. plan.js: livingDatumB에 rearZ:b2?6.31:6.465 추가, livingRearY=toY(2.52)→toY(livingDatumB.rearZ). entry.js: B형 실사화 타일에 단올림 구역 tiledFloor(13.60–14.45, 1.42–1.72, -.03)와 분리대 box(.85,.045,.04,14.025,-.0525,1.42,finishes.trim) 추가. WORK_STATUS.md 후속 패치 3 기록의 침실1 오기를 침실2(index 1, 근거 I p.141/185)로 정정. 검증: 소스·번들 JS 71개 문법 통과, 반사 심볼 잔존 0건, planSVG 5종 출력 확인, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-K3AEG4DL, interior-OSL2XGHP, site-3JSUDMTI, chunk-Y7YIOWK4/IEOEYVST/UOVWUZUR; 구 main-XR2J4MHE·interior-DJGSAWRD·site-3MPAMXUT·chunk-IOTH6MAJ 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,418,705 bytes, wolam-a3.zip 80개 파일 2,088,735 bytes(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Claude 직접 수정·검토 (datum 단일 원천화)
+
+KIM 지시로 소스코드 수정·검토를 Claude(Muse 내부 에이전트)가 직접 수행하고 Gemini는 대기한다. 신규 datum.js에 LIVING_DATUM_B(axis 8.62..12.505, 구조면 8.72..12.32=3,600, 벽두께 .18, 마감면 8.735..12.308, 개구 9.17..11.87, trayRearTargetZ 3.465)와 SHAFT_B(13.59..14.45, 1.72..2.48)를 단일 원천으로 export하고, shell.js/plan.js의 중복 선언을 제거해 import로 교체했다(rearZ는 variant별 B1 6.465/B2 6.310을 spread로 추가). B 전용 리터럴을 datum 참조로 교체: shell.js cuts·개구·AD/PD 샤프트 rect, living.js 미디어월 wall/sofaWall, photo-lounge.js left/right/sofaBack, decor.js 라운지 bounds. A타입 맥락의 동일 수치(interior.js A 발코니 카메라 8.62 등)와 아이콘 경로는 건드리지 않았다. 좌표값 자체는 불변이다.
+
+plan.js 정합: 축 tick/widthMarks를 axisStops[0,3.5,6.36,axisLeft,axisRight,14.71]에서 산출(라벨 3,500/2,860/2,260/3,885/2,205 불변, tick 위치 최대 -6mm), 샤프트 void를 SHAFT_B 투영으로 교체([698,251,52,40]→[698.4,246.5,44.2,39.1]px), 거실 polygon 좌측을 구조면 의미로 명시해 447→448.2px(+23mm, 우측 구조면과 정합), 거실 창호 windowLine·라운지 transform도 datum 산출로 교체했다.
+
+보류(도면 확정 전 임의 변경 금지): 발코니 단올림 경계(P0-2)는 해칭 경계 치수가 도면에 명시되지 않아 현행 추정 경계(z=1.42)를 유지한다. 우물천장 후면 ALIGN(P1-4)은 trayRearTargetZ 3.465와 도면 ALIGN 3.430의 35mm 편차 기준면이 확정되지 않아 현상을 유지한다.
+
+검증: 소스 66개+번들 6개 node --check 통과, 반사 심볼 0건, planSVG 5종 출력, 로컬 서버 주요 경로 200. datum을 임시로 +100mm 이동시켜 3D(tx 10.52→10.62, 우측 벽 중심 12.41→12.51)·2D(거실 polygon 448.2→453.3px)·가구 bounds(batch ox 7.71→7.81, obstacle 12.32→12.42) 동반 이동을 CPU로 확인한 뒤 원복해 해시 일치를 확인했다. 기존 통과 수치(구조폭 3,600, 창턱 1,200~2,300, 소파 B 2,080/A 2,160, 아일랜드 이격 610) 불변. 배포본 재생성: modules/(main-NT4KUJ3E, interior-KSLGSXNT, site-3JSUDMTI, chunk-BGE5Q4L4/UOVWUZUR/Y7YIOWK4; 구 main-K3AEG4DL·interior-OSL2XGHP·chunk-IEOEYVST 제거 — 원격에서도 삭제 필요), preview.html, wolam-a3.html 3,419,051 bytes, wolam-a3.zip 81개 파일(datum.js 추가로 80→81, 도면 PDF 미포함, 전수 해시 일치). GitHub 푸시는 메인 에이전트가 수행한다.
