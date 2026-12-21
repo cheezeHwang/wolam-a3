@@ -157,3 +157,9 @@ KIM 지시로 메인 코딩을 Gemini로 되돌리고, 실사화 페이지 진�
 Gemini 수정 패치 4건을 기계 적용했다: interior.js texture()에서 c.scale(scale,scale)를 const c=cvs.getContext('2d') 뒤로 이동(TDZ 크래시 수정), shadeMap DataTexture에 magFilter/minFilter=THREE.LinearFilter 추가, ensurePhotoStage2 앞에 photoCtx={...ctx,apertures:ctx.apertures||ctx.windows} 스냅샷을 두고 setupPhotoLighting에 ctx 대신 photoCtx 전달, photo-lighting.js 재질 패치 블록 끝에 material.needsUpdate=true 추가.
 
 검증(실사화 관련만): 소스+번들 JS node --check 통과, 반사 심볼 0건, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-LVJPNS4W/interior-JKKUIBRV/site-XOOB6JJL/chunk-XILK5OK2·EXE4TZJ4·TGIRHSQ6, preview.html, wolam-a3.html, wolam-a3.zip 81개 파일·도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 패치: Stage1/2 제거·동기 초기화·첫 프레임 대기
+
+실기기에서 실사화 진입 시 어두워졌다 밝아지는 현상(Stage1 직접 렌더 후 Stage2 환경/AO/조명 적용)과 로딩 5~7초 지적에 따라, Gemini 패치를 적용했다: interior.js에서 Stage1/2를 제거하고 photo 시 environment/photoRenderer/photoLighting/fixtures를 첫 프레임 전에 동기 초기화(perfMark photo-env-ready/photo-renderer-ready/photo-lighting-ready), firstFrame Promise(ready 반환, contextLost/dispose 시 settle), initialSun/initialRoom 인자 수용(jump(initialRoom), initialSun으로 solar 초기값 적용), photoStage 참조 완전 제거, getSun 반환 추가. main.js는 buildInterior에 initialSun=tour.getSun()·initialRoom 전달, 중복 setSun/setNight/go/setFurniture 호출 제거(activeRoom(room) 동기화), enter에서 model.ready 대기 후 로딩 종료(document.hidden 가드). photo-lighting.js createFixtureLighting의 scene.updateMatrixWorld(true)를 parts별 updateWorldMatrix(true,true)로 교체. photo-materials.js woodTextures 삼각함수 테이블 호이스팅(각도 덧셈, 픽셀 바이트 동일 검증).
+
+검증(실사화 관련만): 소스+번들 JS node --check 통과, 반사 심볼 0건, photoStage 잔존 0건, 목재 텍스처 픽셀 바이트 차이 0, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-MXAEXJYI/interior-56AIBH2C/site-XOOB6JJL/chunk-XILK5OK2·EXE4TZJ4·TGIRHSQ6; 구 main-LVJPNS4W·interior-JKKUIBRV 제거 — 원격에서도 삭제 필요, preview.html, wolam-a3.html 3,422,762 bytes, wolam-a3.zip 81개 파일·도면 PDF 미포함·CRC 정상·전수 해시 일치). 로딩 시간 실측은 실기기 window.__wolamPerf.marks 확인 필요. GitHub 푸시는 메인 에이전트가 수행한다.

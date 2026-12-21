@@ -195,7 +195,7 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
 export const PHOTO_FIXTURE_SLOTS = 6;
 
 export function createFixtureLighting(scene, parts) {
-  scene.updateMatrixWorld(true);
+  for (const part of parts) part.updateWorldMatrix(true, true);
   const fixtures = [];
   for (const part of parts) part.traverse(object => {
     if (!object.isPointLight) return;

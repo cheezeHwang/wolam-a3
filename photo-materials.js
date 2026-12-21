@@ -28,18 +28,28 @@ function woodTextures(renderer) {
   const boards = offsets.map(() => Array.from({length: 3}, () => (random() - .5) * 10));
   const rows = Array.from({length: height}, () => [random() * Math.PI * 2, random(), random()]);
   const boardCurve = new Float64Array(width);
+  // Hoisted trig tables: sin(x*k + a) via angle addition per row.
+  const sin016 = new Float64Array(width), cos016 = new Float64Array(width);
+  const sin014 = new Float64Array(width), cos014 = new Float64Array(width);
+  for (let x = 0; x < width; ++x) {
+    sin016[x] = Math.sin(x * .016); cos016[x] = Math.cos(x * .016);
+    sin014[x] = Math.sin(x * .014); cos014[x] = Math.cos(x * .014);
+  }
   for (let y = 0; y < height; ++y) {
     const row = y >> 6;
     const edge = y % 64;
     const [phase, line, wander] = rows[y];
+    const cosWander = Math.cos(wander), sinWander = Math.sin(wander);
+    const cosPhase = Math.cos(phase), sinPhase = Math.sin(phase);
+    const yFlow = y * .7;
     if (edge === 0) {
       for (let x = 0; x < width; ++x) boardCurve[x] = .72 * Math.cos(x * .007 + row);
     }
     for (let x = 0; x < width; ++x) {
       const across = (x + offsets[row]) & 1023;
       const base = 201 + boards[row][across > 706 ? 1 : 0];
-      const flow = Math.sin(y * .7 + .95 * Math.sin(x * .016 + wander) + boardCurve[x]);
-      const grain = 2.6 * flow + (line - .5) * (1.8 + 2.6 * Math.sin(x * .014 + phase)) + (random() - .5) * 2.8;
+      const flow = Math.sin(yFlow + .95 * (sin016[x] * cosWander + cos016[x] * sinWander) + boardCurve[x]);
+      const grain = 2.6 * flow + (line - .5) * (1.8 + 2.6 * (sin014[x] * cosPhase + cos014[x] * sinPhase)) + (random() - .5) * 2.8;
       const cut = edge === 0 || across === 0 || across === 706;
       const joint = edge === 1 || edge === 63 || across === 1 || across === 707 || across === 705;
       const diffuse = base + grain - (cut ? 24 : joint ? 8 : 0);

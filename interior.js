@@ -37,7 +37,7 @@ export function createInterior(container, settings={}, session){
   }
 }
 
-function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored=false, onRoomChange, photo=false, quality=2, onPerformance, motion=true, lowerRoad=false, initialFurniture=true, initialFan=false, initialNight=false}, session, ownsSession) {
+function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored=false, onRoomChange, photo=false, quality=2, onPerformance, motion=true, lowerRoad=false, initialFurniture=true, initialFan=false, initialNight=false, initialSun=null, initialRoom='거실'}, session, ownsSession) {
   perfMark(photo ? 'photo-build-start' : 'build-start');
   let photoQuality = quality === 0 || quality === 1 ? quality : 2;
   const scene = new THREE.Scene();
@@ -250,26 +250,32 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   for(const obj of obstacles){obj.x=X(obj.x);obj.z=Z(obj.z)}
   if(photo)batchPhotoBoxes([fittings,furniture,ceiling],M.mirror,floors);
   for(const get of [boxGeometry,roundedGeometry,cylinderGeometry,contactGeometry])get.clear();
-  // Progressive photo entry: stage 1 renders the built scene directly so
-  // the first frame is not blocked by PMREM environment generation, AO
-  // renderer creation, irradiance shader patching or fixture traversal.
-  // Stage 2 (next frame) adds those and re-renders with full quality.
-  let environment, photoRenderer, photoLighting, fixtures;
-  let photoStage=photo?1:0, photoStageFrame=0;
+  // Photo resources are initialized synchronously before the first frame
+  // so the entry frame already has the final environment, AO renderer,
+  // irradiance lighting and fixtures (no dark-to-bright stage change).
   const renderSize=new THREE.Vector2();
   const ahead=new THREE.Vector3();
   const photoCtx={...ctx,apertures:ctx.apertures||ctx.windows};
-  function ensurePhotoStage2(){
-    if(!photo||photoStage>=2||disposed)return;
-    photoStage=2;
+  let environment, photoRenderer, photoLighting, fixtures;
+  if(photo){
     environment=session.getPhotoEnvironment();
+    perfMark('photo-env-ready');
     photoRenderer=session.getPhotoRenderer();
+    perfMark('photo-renderer-ready');
     photoLighting=setupPhotoLighting(scene,environment,photoCtx,sign,[shell,fittings,furniture,ceiling]);
     fixtures=createFixtureLighting(scene,[fittings,furniture,ceiling]);
-    illuminate();
-    dirty=true;
-    perfMark('photo-stage2');
+    perfMark('photo-lighting-ready');
   }
+  // Resolves after the first rendered frame (or on context loss/dispose)
+  // so callers can keep the loading indicator up until the scene is visible.
+  let settleReady;
+  const ready=new Promise(resolve=>{settleReady=resolve;});
+  let readySettled=false;
+  const settleFirstFrame=()=>{
+    if(readySettled)return;
+    readySettled=true;
+    settleReady();
+  };
   const windowCenters=(ctx.apertures||[]).map(({a,b,f,v,pane})=>({
     x:X(v?f:(a+b)/2),z:Z(v?(a+b)/2:f),halfWidth:(b-a)/2,pane
   }));
@@ -419,6 +425,11 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   };
 
   let night=Boolean(initialNight),lastSun=solar('2026-10-15',720);
+  if(initialSun){
+    const [date,minutes,include=true,aperture='front']=initialSun;
+    site.future.visible=include;
+    lastSun=solar(date,minutes,include,aperture);
+  }
   function illuminate(){
     const {dx,dy,dz,altitude,percent}=lastSun;
     const dark=night||altitude<0;
@@ -481,7 +492,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     const dt=Math.min((now-lastTime)/1000,.09);
     lastTime=now;
     animation=requestAnimationFrame(update);
-    if(session.contextLost)return;
+    if(session.contextLost){settleFirstFrame();return;}
     if(spin&&fan&&!overview){fan.rotation.y+=dt*3.8;dirty=true}
     const portraitAdjustment=clamp((1.15-camera.aspect)*24,0,16);
     const fov=overview?47:Math.min(91,targetFov+portraitAdjustment);
@@ -561,7 +572,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     else renderer.render(scene,camera);
     if(!hasRendered){
       perfMark(photo ? 'photo-first-frame' : 'first-frame');
-      if(photo&&photoStage===1)photoStageFrame=requestAnimationFrame(ensurePhotoStage2);
+      settleFirstFrame();
     }
     hasRendered=true;
     session.releaseRetired();
@@ -652,8 +663,8 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   const input=new AbortController(), {signal}=input;
   cleanups.push(()=>{
     disposed=true;
+    settleFirstFrame();
     cancelAnimationFrame(animation);
-    cancelAnimationFrame(photoStageFrame);
     cancelAnimationFrame(releasePhotoBuffersFrame);
     if(run){run.resolve(null);run=null;}
     input.abort();
@@ -666,11 +677,13 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   canvas.addEventListener('wheel',wheel,{passive:false,signal});
   window.addEventListener('keydown',keyDown,{signal});window.addEventListener('keyup',keyUp,{signal});window.addEventListener('blur',blur,{signal});
   spin=Boolean(initialFan&&fan);
-  jump('거실',true);
+  jump(initialRoom,true);
   perfMark(photo ? 'photo-scene-built' : 'scene-built');
   animation=requestAnimationFrame(update);
 
   return {
+    ready,
+    getSun(){return lastSun;},
     rooms:rooms3D.map(({name,px,pz})=>({name,x:clamp((px-L)/(R-L),0,1),y:clamp((pz-frontZ)/(rearZ-frontZ),0,1)})),
     getView(){return {x:pos.x,y:pos.y,z:pos.z,yaw,pitch,targetFov,orbit,tilt,distance,overview,merged,room:activeRoom.name}},
     restoreView(v){

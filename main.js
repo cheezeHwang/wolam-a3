@@ -432,7 +432,8 @@ function buildInterior(start, previousView, wasOverview=false){
     type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],
     onRoomChange:activeRoom,mirrored:flipped(),options,motion,photo,lowerRoad,
     quality:renderControls.quality,onPerformance:renderControls.onPerformance,
-    initialFurniture:furniture,initialFan:fan,initialNight:night
+    initialFurniture:furniture,initialFan:fan,initialNight:night,
+    initialSun:tour.getSun(),initialRoom:start
   },interiorSession);
   perfMark('built');
   renderControls.sync();
@@ -441,12 +442,10 @@ function buildInterior(start, previousView, wasOverview=false){
     return '<button data-place="'+name+'">'+label+'</button>';
   }).join('');
   all('[data-place]').forEach(el=>el.onclick=()=>go(el.dataset.place));
-  model.setFurniture(furniture);
   syncFan();
-  tour.updateSun(model.setSun?.(...tour.getSun()));
-  model.setNight(night);
+  tour.updateSun(model.getSun?.());
   if(previousView&&model.restoreView)model.restoreView(previousView);
-  else model.go(start,true);
+  activeRoom(room);
   if(wasOverview){
     model.setOverview(true);
     overviewUI(true);
@@ -474,9 +473,12 @@ function enter(start){
   $('indoorName').innerHTML=(selected?unitName():'대표 세대')+' <span>'+type+'</span>'+icon('chevron-down',16);
   $('rooms').replaceChildren();$('minimap').replaceChildren();
   $('planImg').replaceChildren();
-  loadScene('interior',mod=>{
+  loadScene('interior',async mod=>{
     interiorModule=mod;
     buildInterior(start);
+    // Keep the loading indicator until the first frame is on screen;
+    // when hidden, rAF does not fire, so do not wait for it.
+    if(!document.hidden)await model.ready;
     if(openSharedSolar){
       openSharedSolar=false;
       $('sunTab').click();
