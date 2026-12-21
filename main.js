@@ -31,15 +31,13 @@ const tour = setupTourControls({
       else drawMini(room);
       return;
     }
-    const storageChanged=options?.pantry!==next.pantry;
     const cabinetChanged=options?.fridgeStorage!==next.fridgeStorage || options?.storageOpen!==next.storageOpen;
     options = next;
     if(view==='plan'){drawPlan();return}
     if(model) {
       if(next.merged && room==='침실3'){rebuildInterior('침실2');return}
       if(cabinetChanged && !overview && (next.fridgeStorage || room==="냉장고장")){rebuildInterior("냉장고장");return}
-      const visitStorage=storageChanged&&(room.endsWith('팬트리')||(!overview&&next.pantry!=='basic'));
-      rebuildInterior(visitStorage?(next.pantry!=='basic'?'복도 팬트리':'현관 팬트리'):null);
+      rebuildInterior(null);
     }
   },
   onSun(date, minutes, include, aperture) {
