@@ -1,6 +1,6 @@
 import { fixtureMaterials, tiledFloor } from './fixture-materials.js';
 import { detailLaundry, pantryDetails } from './service-detail.js';
-import { SHAFT_B } from './datum.js';
+import { balconyDatumB } from './datum.js';
 
 // Fixed fittings from the unit drawings. Coordinates are measured from the front-left corner.
 export function addEntry(ctx) {
@@ -266,8 +266,10 @@ export function addEntry(ctx) {
   const washerZ = isB ? .93 : 7.10;
   const washer = place(washerX,washerZ,-Math.PI/2);
   blocker(washerX,washerZ,.71,.63);
-  const washerLevel=photo ? -.075 : 0;
+  const balconyB=isB?(ctx.balconyB??balconyDatumB()):null;
+  const washerLevel=isB?balconyB.levelAt(washerX,washerZ):-.075;
   if(!photo){
+    const machineStart=washer.group.children.length;
     washer.box(.616,.854,.647,0,.444,0,enamel);
     washer.box(.597,.806,.021,0,.444,.327,enamel);
     washer.box(.610,.061,.628,0,.047,-.006,dark);
@@ -281,6 +283,7 @@ export function addEntry(ctx) {
     washer.ball(0,.441,.383,.16,.156,.018,washerWindow);
     washer.ball(.009,.382,.394,.111,.049,.007,mat(0x71858a,.36));
     washer.box(.018,.086,.010,.196,.445,.383,chrome);
+    if(isB)for(const part of washer.group.children.slice(machineStart))part.position.y+=washerLevel;
   }
   for (const x of [-.36,.36]) {
     high(washer.box(.024,1.04,.030,x,1.664,-.335,chrome));
@@ -318,9 +321,11 @@ export function addEntry(ctx) {
     const service=finishes.stone.service;
     const {width,depth}=ctx;
     if(isB){
-      tiledFloor(ctx,service,.30,12.70,width,0,2.47,-.075);
-      tiledFloor(ctx,service,.30,SHAFT_B.x0+.01,SHAFT_B.x1,1.42,SHAFT_B.z0,-.03);
-      box(SHAFT_B.x1-SHAFT_B.x0-.01,.045,.04,(SHAFT_B.x0+.01+SHAFT_B.x1)/2,-.0525,1.42,finishes.trim,furniture,false);
+      for(const tile of balconyB.lowTiles)tiledFloor(ctx,service,.30,...tile,balconyB.lowLevel);
+      for(const tile of balconyB.highTiles)tiledFloor(ctx,service,.30,...tile,balconyB.highLevel);
+      const h=balconyB.highLevel-balconyB.lowLevel,y=(balconyB.highLevel+balconyB.lowLevel)/2;
+      for(const [x0,x1,z0,z1] of balconyB.trimRects)
+        box(x1-x0,h,z1-z0,(x0+x1)/2,y,(z0+z1)/2,finishes.trim,furniture,false);
       tiledFloor(ctx,service,.30,12.80,width,5.53,depth,-.05);
     }else{
       tiledFloor(ctx,service,.30,6.91,9.19,6.04,8.14,-.075);

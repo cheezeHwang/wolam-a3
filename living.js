@@ -66,6 +66,7 @@ export function addLiving(ctx) {
   print.rotation.set(-.24,0,.26);
   const sofaGroup=new THREE.Group(); for(const part of furniture.children.slice(sofaStart))sofaGroup.add(part); sofaGroup.updateMatrixWorld(true); const sofaBounds=new THREE.Box3().setFromObject(sofaGroup,true); const sofaSize=sofaBounds.getSize(new THREE.Vector3()); const sofaSy=.811/sofaSize.y; sofaGroup.scale.y=sofaSy; sofaGroup.position.y=.009-sofaBounds.min.y*sofaSy; furniture.add(sofaGroup);
 
+  const centerStart=furniture.children.length;
   const rug=mat(0xd4d1ca,1);
   rug.map=M.rug.map;
   box(isB?2.02:2.22,.014,2.12,livingX-.04,.011,-2.92+(isB?sofaOffset+.26:sofaOffset),rug,furniture,false);
@@ -74,12 +75,13 @@ export function addLiving(ctx) {
   const table= cylinder(.39,.39,.037,tableX,.375,tableZ,tableTop);
   table.scale.z=1.24;
   cylinder(.161,.208,.345,tableX,.171,tableZ,tableTop).scale.z=1.24;
-  blocker(tableX,tableZ,.78,.95);
+  blocker(tableX,tableZ,.78,.95,false,'center');
   box(.216,.018,.15,tableX-.105,.404,tableZ+.066,green).rotation.y=.20;
   box(.196,.011,.145,tableX-.103,.418,tableZ+.065,white).rotation.y=.20;
   cylinder(.046,.052,.105,tableX+.145,.444,tableZ-.185,mat(0xc5aa8b,.82));
   cylinder(.032,.032,.001,tableX+.145,.498,tableZ-.185,M.charcoal);
   plant(livingX-.94,-3.87,.58);
+  for(const part of furniture.children.slice(centerStart))part.userData.livingAnchor='center';
 
   const artX=right-.045, artY=1.27, artZ=isB?-3.025+(variant?.05:0):-2.945+(variant?.05:0); // sofa AABB centre
   const printMap=interiorTextures.get('living-print',()=>{
@@ -118,34 +120,36 @@ export function addLiving(ctx) {
   auraMesh.position.z=-.024;
   artGroup.add(auraMesh);
 
+  const curtainStart=furniture.children.length;
   curtain(left+.047,-4.08,.37,2.38);
+  for(const part of furniture.children.slice(curtainStart))part.userData.livingAnchor='left';
   curtain(right-.31,-4.08,.31,2.38);
 
 }
 
 // Porcelain tiles per art-wall detail sheets I-065, I-115, I-165, I-215 and I-265.
-export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,frontT,options,shell,furniture,photo,interiorTextures}){
-  const wall = isB ? LIVING_DATUM_B.leftStruct : 3.60;
+export function addLivingMediaWall({THREE,box,mat,M,isB,accessible,variant,frontT,options,shell,furniture,photo,interiorTextures,livingDatumB=LIVING_DATUM_B}){
+  const wall = isB ? livingDatumB.leftStruct : 3.60;
   const start = frontT;
   // Match the tile edge to the bedroom door casing (A) or corridor opening (B).
-  const end = isB ? 3.43 : 3.234;
+  const end = isB ? livingDatumB.leftWallEndZ : 3.234;
   const top = 2.30;
   const wide = options.wideTile;
   const tileWidth = wide ? .60 : .80;
   const tileHeight = wide ? 1.20 : .40;
-  const face = wall+.015;
+  const face = isB?livingDatumB.finishLeft:wall+.015;
   const grout = mat(0xb0aba1,.91);
   box(.011,top,end-start,wall+.005,top/2,(start+end)/2,grout,shell,false);
 
   // Decorative sheet on the sofa side, within the actual partition.
-  const sofaWall=isB?LIVING_DATUM_B.rightStruct:7.20;
-  const sofaEnd=isB?2.58:3.39;
+  const sofaWall=isB?livingDatumB.rightStruct:7.20;
+  const sofaEnd=isB?livingDatumB.rightWallEndZ:3.39;
   const sheet=mat(photo?0xe9e4de:0xe1ded7,.80);
   const reveal=mat(0xc3bfb9,.86);
   box(.014,top,sofaEnd-start,sofaWall-.005,top/2,(start+sofaEnd)/2,sheet,shell,false);
   const sheetWidth=(sofaEnd-start)/(isB?3:4);
   for(let z=start+sheetWidth;z<sofaEnd-.01;z+=sheetWidth){
-    box(.001,top,.002,isB?sofaWall-.012:sofaWall-.013,top/2,z,reveal,shell,false);
+    box(.001,top,.002,isB?livingDatumB.finishRight:sofaWall-.013,top/2,z,reveal,shell,false);
   }
 
   // Tile-scale aggregate and soft tonal variation, using a deterministic texture.

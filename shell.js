@@ -1,18 +1,21 @@
 import {pantryLayout} from './pantry.js';
-import {LIVING_DATUM_B,SHAFT_B} from './datum.js';
+import {B_UNIT,livingDatumB as makeLivingDatumB,SHAFT_B,balconyDatumB} from './datum.js';
 import {photoWindow} from './outlook-window.js';
 // Metres. Origin is the left end of the front datum. Depth increases towards the kitchen.
 // Unit sheets 9/57/84/132/176 and the corresponding room elevations (July 2023).
 export function buildUnit(c) {
   const {isB:B,accessible:H,variant,options:o,box,blocker,mat,M,shell,ceiling,floors}=c;
-  const width=B?14.71:12.72, depth=B?(variant?7.24:7.265):8.14;
+  const width=B?B_UNIT.width:12.72, depth=B?(variant?B_UNIT.depthB2:B_UNIT.depthB1):8.14;
+  const livingDatumB=B?makeLivingDatumB(variant,c.datumBInput):null;
+  const shaftB=B?(c.shaftB??SHAFT_B):null;
+  const balconyB=B?balconyDatumB(shaftB,width):null;
   const doorWidth=H?1:.8, level=H?-.02:-.09;
   const baths=[
     B?{x0:7.20,x1:9.30,z0:4.61,z1:6.11,door:8.90,doorSide:'front',doorWidth,level}
      :{x0:11.11,x1:12.61,z0:3.55,z1:5.65,door:3.95+Number(H)*.10,doorSide:'left',doorWidth,level},
     {x0:B?1.74:1.79,x1:B?3.34:3.39,z0:B?4.61:4.42,z1:B?6.11:5.92,door:H?4.92:B?2.14:2.19,doorSide:H?'left':'front',doorWidth,level}
   ];
-  const footprint=[],windows=[],apertures=[];
+  const footprint=[],windows=[],apertures=[],structuralWalls=[];
   const detail=c.photo?photoWindow(c):null;
   const slab=(x0,x1,z0,z1,y=0,material=M.floor)=>{
     const w=x1-x0,d=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2;
@@ -25,11 +28,9 @@ export function buildUnit(c) {
   const wet=baths.map(b=>[b.x0,b.x1,b.z0,b.z1,b.level]);
   if(!pantry.large)wet.push([pantry.left,pantry.right,pantry.front,pantry.rear,pantry.level]);
   wet.push([B?f.left-.50:pantry.large?pantry.face:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
-  wet.push(...(B?[[13.60,width,1.42,2.52,-.03],[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
+  wet.push(...(B?[...balconyB.wet,[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
-  const bRear=variant?6.31:6.465;
-  const livingDatumB={...LIVING_DATUM_B,rearZ:bRear};
-  const bLivingLeftStruct=livingDatumB.leftStruct, bLivingRightStruct=livingDatumB.rightStruct; // B living 3,600 (2023 plan p.132/176)
+  const bRear=livingDatumB?.rearZ;
   const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
   for(const r of footprintRects){
     const breaks=(axis,end)=>[r[axis],...new Set(wet.flatMap(q=>[q[axis],q[axis+1]]).filter(n=>n>r[axis]&&n<r[end])),r[end]].sort((a,b)=>a-b);
@@ -43,8 +44,9 @@ export function buildUnit(c) {
       }
     }
   }
-  const rect=(x0,x1,z0,z1,y=0)=>{
+  const rect=(x0,x1,z0,z1,y=0,role='wall')=>{
     if(x1-x0<.0001||z1-z0<.0001)return;
+    structuralWalls.push({x0,x1,z0,z1,role});
     const w=x1-x0,d=z1-z0,x=(x1+x0)/2,z=(z1+z0)/2;
     box(w,2.40,d,x,1.10,z,M.walls,shell).userData.wall=true;
     box(w+.014,.082,d+.014,x,y+.041,z,M.white,shell);
@@ -85,10 +87,10 @@ export function buildUnit(c) {
     }
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
-  const openings=B?[[.80,3.20],[4.20,5.70,1.2,2.3],[6.87,8.07,1.2,2.3],[LIVING_DATUM_B.openingLeft,LIVING_DATUM_B.openingRight],[13.615,14.415,1.10,2.10]]:
+  const openings=B?[[.80,3.20],[4.20,5.70,1.2,2.3],[6.87,8.07,1.2,2.3],[livingDatumB.openingLeft,livingDatumB.openingRight],[13.615,14.415,1.10,2.10]]:
     [[variant?.80:.90,variant?3.20:3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]] // bed1 window: A2 only shifted -100 (plan p.84); A1/A-H p.9/57;
   const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
-  const frontT=(B?.435:.465)-(variant?.05:0);
+  const frontT=B?livingDatumB.frontT:.465-(variant?.05:0);
   let prev=0;
   for(const [i,[a,b,low=.06,high=2.26]] of openings.entries()){
     rect(prev,a,0,frontT);
@@ -96,14 +98,14 @@ export function buildUnit(c) {
   }
   rect(prev,width,0,frontT);
   rect(0,.10,0,B?bRear:8.14);
-  const cross=B?3.37:3.45, cuts=B?[3.5,6.36,LIVING_DATUM_B.axisLeft]:[7.3,9.86,12.72];
+  const cross=B?livingDatumB.crossZ:3.45, cuts=B?[3.5,6.36,livingDatumB.leftWallCenter]:[7.3,9.86,12.72];
   along(3.5,frontT,B?4.55:4.36, .20,[[B?3.99:3.76,1]]);
-  if(B)along(livingDatumB.leftStruct-.10,frontT,cross+.06,.20);
+  if(B)along(livingDatumB.leftWallCenter,frontT,livingDatumB.leftWallEndZ,livingDatumB.leftWallThickness);
   else along(7.30,frontT,cross+.06,.20);
   if(!o.merged)along(cuts[1],frontT,cross,.12);
   const dw=H?1:.90;
-  const doors=B?[[6.30-dw/2,dw],[8.52-dw/2,dw]]:[[7.40+dw/2,dw],[9.92+dw/2,dw]];
-  across(cuts[0]+.10,cuts[2]-.1,cross,.12,o.merged?[doors[B?1:0]]:doors);
+  const doors=B?[[6.30-dw/2,dw],[livingDatumB.leftOuter-dw/2,dw]]:[[7.40+dw/2,dw],[9.92+dw/2,dw]];
+  across(cuts[0]+.10,B?livingDatumB.leftOuter:cuts[2]-.1,cross,.12,o.merged?[doors[B?1:0]]:doors);
   if(o.dressing){
     across(.1,B?1.67:1.72,B?4.54:4.36,.095,[[1.13,.90,2.2]]);
     rail(false,.12,.66,B?4.54:4.36,.10,0,2.25,M.taupe);
@@ -128,17 +130,17 @@ export function buildUnit(c) {
     rect(0,3.58,6.11,bRear);rect(3.41,4.34,4.47,bRear);
     rect(7.06,7.2,6.11,bRear);
     rect(7.13,12.72,6.11,bRear);rect(9.4,10.18,4.5,6.11);
-    rect(bLivingRightStruct,bLivingRightStruct+livingDatumB.wallThickness,.12,2.58); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
+    rect(livingDatumB.rightStruct,livingDatumB.rightOuter,livingDatumB.rightWallStartZ,livingDatumB.rightWallEndZ); // B living width 3,600 (2023 plan p.132/176); interior elev. 3,650 superseded
     across(12.7,14.48,2.53,.12,[[13.15,.9,2.1]]);
-    rect(SHAFT_B.x0,SHAFT_B.x1,SHAFT_B.z0,SHAFT_B.z1); // AD/PD shaft, shared with plan.js void
-    rect(SHAFT_B.x1,width,0,3.76);
-    glazing(true,3.76,4.96,14.58,.26,1.08,1.48,'kitchen');
-    rect(SHAFT_B.x1,width,4.96,5.77);
+    rect(shaftB.x0,shaftB.x1,shaftB.z0,shaftB.z1,0,'shaft'); // AD/PD shaft, shared with plan.js void
+    rect(shaftB.x1,width,0,3.76);
+    glazing(true,3.76,4.96,(shaftB.x1+width)/2,width-shaftB.x1,1.08,1.48,'kitchen');
+    rect(shaftB.x1,width,4.96,5.77);
     rect(12.61,12.8,5.42,depth);
-    across(12.8,SHAFT_B.x1,5.445,.16,[[13.20,.8,2.1]]);
-    rect(SHAFT_B.x1,width,6.77,depth);
-    glazing(true,5.77,6.77,14.58,.26,.08,2.26,'utility');
-    rect(12.8,14.45,depth-.25,depth);
+    across(12.8,shaftB.x1,5.445,.16,[[13.20,.8,2.1]]);
+    rect(shaftB.x1,width,6.77,depth);
+    glazing(true,5.77,6.77,(shaftB.x1+width)/2,width-shaftB.x1,.08,2.26,'utility');
+    rect(12.8,shaftB.x1,depth-.25,depth);
     rect(pantry.face,pantry.right,pantry.hall,pantry.front);
   }else{
     rect(12.61,width,0,6.465);
@@ -179,8 +181,8 @@ export function buildUnit(c) {
     rect(B?pantry.face:pantry.right,B?pantry.left:pantry.face,pantry.front,pantry.frameStart,pantry.level);
   }
   // The recessed living-room ceiling is 100 mm above the 2,300 mm main plane.
-  const tw=B?2.45:2.4, td=variant?(B?2.22:2.27):(B?2.17:2.22);
-  const tx=B?(bLivingLeftStruct+bLivingRightStruct)/2:5.40, tz=B?frontT+.86+td/2:2.0; // B axis 100+3,600+185=3,885 (8.62..12.505); recess A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147); tz frontT+.86+td/2
+  const tw=B?livingDatumB.trayWidth:2.4, td=B?livingDatumB.trayDepth:(variant?2.27:2.22);
+  const tx=B?livingDatumB.trayX:5.40, tz=B?livingDatumB.trayZ:2.0; // ALIGN reference plane remains pending; preserve actual recess dimensions.
   const cap=(l,r,f,b,h=2.3)=>box(r-l,.105,b-f,(l+r)/2,h+.0525,(f+b)/2,M.white,ceiling,true);
   if(o.lighting==='direct'){
     cap(0,width,0,depth);
@@ -189,5 +191,12 @@ export function buildUnit(c) {
     cap(tx-tw/2,tx+tw/2,0,tz-td/2);cap(tx-tw/2,tx+tw/2,tz+td/2,depth);
     cap(tx-tw/2,tx+tw/2,tz-td/2,tz+td/2,2.4);
   }
-  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td,livingDatumB:B?livingDatumB:null,trayRearTargetZ:B?livingDatumB.trayRearTargetZ:null};
+  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td,livingDatumB,shaftB,balconyB,structuralWalls};
+}
+
+// A plan reads the same architecture constructor as the 3D walkthrough.
+// Only geometry metadata is needed, so no THREE renderer/material/DOM is created.
+export function planGeometry({isB,variant,accessible,options={},datumBInput,shaftB}) {
+  return buildUnit({isB,variant,accessible,options,datumBInput,shaftB,photo:false,
+    box:()=>({userData:{}}),blocker:()=>{},M:{},shell:null,ceiling:null,floors:[]});
 }

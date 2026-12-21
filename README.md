@@ -105,3 +105,7 @@ GitHub Pages에서는 압축을 푼 폴더 전체를 배포 루트에 두면 됩
 - [월암 디에트르 동 배치도](http://www.detre-wa.co.kr/html/complex/page0203.php)
 - [디에트르 모집공고](http://www.detre-wa.co.kr/html/images/sub/gonggo.pdf)
 - [Mapzen Terrain Tiles · AWS Open Data](https://registry.opendata.aws/terrain-tiles/)
+
+## 좌표 연동 회귀 검사
+
+2026-12-21 수정 범위와 남은 도면·GPU 확인 사항은 [좌표 연동 회귀 검증](./docs/coordinate-regression-20261221.md)을 참고하세요. `node tests/coordinate-regression.mjs`는 WebGL 없이 2D 구조 투영과 3D 좌표의 일치 여부를 확인합니다. 실제 CPU Three.js 형상 검사 및 오프라인 배포 파일 재빌드 절차도 해당 문서에 있습니다.

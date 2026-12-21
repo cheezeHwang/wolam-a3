@@ -24,9 +24,9 @@ export function artworkHaloMaterial(THREE,map) {
   return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
 }
 
-export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures}) {
-  const left=isB?LIVING_DATUM_B.finishLeft:3.60, right=isB?LIVING_DATUM_B.rightStruct:7.20;
-  const centerX=x=>(left+(isB?LIVING_DATUM_B.finishRight:right))/2+x-5.40;
+export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures,livingDatumB=LIVING_DATUM_B}) {
+  const left=isB?livingDatumB.finishLeft:3.60, right=isB?livingDatumB.rightStruct:7.20;
+  const centerX=x=>(isB?livingDatumB.center:(left+right)/2)+x-5.40;
   const group=new THREE.Group();
   furniture.add(group);
   // Frame-included sofa AABB, identical in both modes: B 2,080, A 2,160 long,
@@ -34,7 +34,7 @@ export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,int
   // Previously only bouclé/piping were scaled, leaving the plinth frame at
   // its authored 2,270 length.
   const sofaLength=isB?2.08:2.16, sofaEnd=isB?2.63:2.78;
-  const sofaBack=isB?LIVING_DATUM_B.finishRight:7.188, sofaCenterZ=sofaEnd-sofaLength/2;
+  const sofaBack=isB?livingDatumB.finishRight:7.188, sofaCenterZ=sofaEnd-sofaLength/2;
   const authoredBlockers=[];
   addSofa({THREE,mat,interiorTextures,furniture:group,
     blocker:(x,z,w,d)=>authoredBlockers.push([x,z,w,d])});
