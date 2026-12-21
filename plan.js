@@ -302,6 +302,9 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
 
 function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
+  const k=756/14.71, toX=m=>+(m*k).toFixed(1), toY=z=>+(374-z*k).toFixed(1);
+  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,trayRearTargetZ:3.465};
+  const livingRightX=toX(livingDatumB.rightStruct), livingWallCenterX=toX(livingDatumB.rightStruct+livingDatumB.wallThickness/2), thickWallStroke=+(livingDatumB.wallThickness*k).toFixed(2), livingRearY=toY(2.52);
   const rear = b2 ? 50 : 41;
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;
@@ -317,8 +320,8 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
       M481 143H519V${b2?50:45}M648 ${b2?50:43}V96M691 96H756M648 96H663
       M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
-      M633.2 ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
-    thickWalls:`M637.8 374V${balconyY-3.5}`,
+      M${livingRightX} ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
+    thickWalls:`M${livingWallCenterX} 374V${balconyY-3.5}`,thickWallStroke,livingRearY,livingDatumB,
     voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],[698,251,52,40]],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
@@ -326,7 +329,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실','M447 182H633V370H447Z',533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('거실',`M447 182H${livingRightX}V370H447Z`,533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
       room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,
@@ -390,7 +393,7 @@ export function planSVG(type, activeRoom='', options={}) {
   const svg=`<svg class="floor-plan-svg" viewBox="${options.mirrored?-25:-70} -52 ${svgWidth} ${svgHeight}" width="100%" height="100%" aria-label="세대 평면도" xmlns="http://www.w3.org/2000/svg" font-family="Pretendard, Noto Sans KR, sans-serif">${defs}`+
     path(layout.silhouette,'none',0,'url(#plan-oak)')+rooms+
     '<g pointer-events="none">'+layout.voids.map(box=>rect(...box,'#777a72','#4c5049')).join('')+
-    path(layout.perimeter,'#343932',10)+path(layout.walls,'#343932',7)+(layout.thickWalls?path(layout.thickWalls,'#343932',9.25):'')+
+    path(layout.perimeter,'#343932',10)+path(layout.walls,'#343932',7)+(layout.thickWalls?path(layout.thickWalls,'#343932',layout.thickWallStroke||9.25):'')+
     layout.openings.join('')+layout.doors.join('')+
     dimension(layout.topMarks,layout.top,'x',-23)+
     dimension(layout.widthMarks,layout.widths,'x',layout.bottom+25)+

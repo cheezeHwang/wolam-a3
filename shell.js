@@ -26,7 +26,9 @@ export function buildUnit(c) {
   wet.push([B?f.left-.50:pantry.large?pantry.face:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
   wet.push(...(B?[[13.60,width,1.42,2.52,-.03],[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
-  const bRear=variant?6.31:6.465, bLivingLeftStruct=8.72, bLivingRightStruct=bLivingLeftStruct+3.60; // B living 3,600 (2023 plan p.132/176) over interior 3,650
+  const bRear=variant?6.31:6.465;
+  const livingDatumB={axisLeft:8.62,axisRight:12.505,leftStruct:8.72,rightStruct:12.32,wallThickness:.18,finishLeft:8.735,finishRight:12.308,trayRearTargetZ:3.465};
+  const bLivingLeftStruct=livingDatumB.leftStruct, bLivingRightStruct=livingDatumB.rightStruct; // B living 3,600 (2023 plan p.132/176)
   const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
   for(const r of footprintRects){
     const breaks=(axis,end)=>[r[axis],...new Set(wet.flatMap(q=>[q[axis],q[axis+1]]).filter(n=>n>r[axis]&&n<r[end])),r[end]].sort((a,b)=>a-b);
@@ -186,5 +188,5 @@ export function buildUnit(c) {
     cap(tx-tw/2,tx+tw/2,0,tz-td/2);cap(tx-tw/2,tx+tw/2,tz+td/2,depth);
     cap(tx-tw/2,tx+tw/2,tz-td/2,tz+td/2,2.4);
   }
-  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td};
+  return {width,depth,frontT,footprint:footprintRects,baths,windows,apertures,pantry,tx,tz,tw,td,livingDatumB,trayRearTargetZ:livingDatumB.trayRearTargetZ};
 }
