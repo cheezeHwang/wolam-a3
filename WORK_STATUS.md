@@ -193,3 +193,9 @@ KIM 지시(이용안내 아래쪽 오프라인 파일 저장도 삭제)에 따�
 KIM 지시(팬트리 구성 옵션 변경 시 시점 변경 수정)에 따라 이미 적용된 main.js/interior.js 수정본으로 배포본을 재생성했다. rebuildInterior(null) 경로는 이전 시점(getView)을 보존해 재구축 후 restoreView로 복원하고, interior.js restoreView는 팬트리 방이 구성 변경으로 사라진 경우(pantryRemoved)에도 기존 위치·yaw/pitch·FOV를 유지한다(침실2·3 병합 변경 시에만 예외).
 
 검증(실사화 관련만): 소스 66개+번들 6개 총 72개 node --check 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로(/, preview.html, wolam-a3.html, main.js, interior.js, 신규 모듈 6개, wolam-a3.zip) 전부 200, 배포본 재생성(modules main-JWS3WXK6/interior-5MGHGHS2/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4; 구 main-Z3YVJ4JQ·interior-74VSTY63 제거 — 원격에서도 삭제 필요, preview.html, wolam-a3.html 3,426,922 bytes, wolam-a3.zip 81개 파일 2,095,068 bytes·도면 PDF 미포함·CRC 정상·전수 해시 일치). 실기기 확인 필요. GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 README 3D 모드 문구 정리·배포본 재생성
+
+KIM 지시(README 정리와 원격 zip 최신화 동시 진행)에 따라 수정된 README.md(실사화 고정 기준으로 세대 모델·일조·render-controls 설명 정리, 실내 3D 모드 선택 문구 제거)로 배포본을 재생성했다. 소스 코드 변경이 없어 esbuild 분할 번들(modules main-JWS3WXK6/interior-5MGHGHS2/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4)은 기존과 바이트 동일하고, preview.html·wolam-a3.html 3,426,922 bytes도 불변이다. wolam-a3.zip은 기존 81개 파일 구성 그대로 README.md만 최신본으로 교체해 재생성했다(2,095,041 bytes·도면 PDF 미포함·CRC 정상·전수 해시 일치).
+
+검증(실사화 관련만): 소스 66개+번들 6개 총 72개 node --check 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로(/, preview.html, wolam-a3.html, main.js, 신규 모듈, wolam-a3.zip) 전부 200. 원격 zip 최신화와 GitHub 푸시는 메인 에이전트가 수행한다.
