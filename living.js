@@ -63,7 +63,7 @@ export function addLiving(ctx) {
   const botMaterial=mat(0xffffff,1);botMaterial.map=botanicalMap;
   const print=box(.003,.275,.26,right-.443,.662,-3.33+sofaOffset,botMaterial,furniture,false);
   print.rotation.set(-.24,0,.26);
-  const sofaGroup=new THREE.Group(); for(const part of furniture.children.slice(sofaStart))sofaGroup.add(part); sofaGroup.updateMatrixWorld(true); const sofaBounds=new THREE.Box3().setFromObject(sofaGroup,true); const sofaSize=sofaBounds.getSize(new THREE.Vector3()); const sofaSy=.811/sofaSize.y; sofaGroup.scale.y=sofaSy; sofaGroup.position.y=sofaBounds.min.y*(1-sofaSy); furniture.add(sofaGroup);
+  const sofaGroup=new THREE.Group(); for(const part of furniture.children.slice(sofaStart))sofaGroup.add(part); sofaGroup.updateMatrixWorld(true); const sofaBounds=new THREE.Box3().setFromObject(sofaGroup,true); const sofaSize=sofaBounds.getSize(new THREE.Vector3()); const sofaSy=.811/sofaSize.y; sofaGroup.scale.y=sofaSy; sofaGroup.position.y=.009-sofaBounds.min.y*sofaSy; furniture.add(sofaGroup);
 
   const rug=mat(0xd4d1ca,1);
   rug.map=M.rug.map;
@@ -80,7 +80,7 @@ export function addLiving(ctx) {
   cylinder(.032,.032,.001,tableX+.145,.498,tableZ-.185,M.charcoal);
   plant(livingX-.94,-3.87,.58);
 
-  const artX=right-.045, artY=1.30, artZ=isB?-3.025+(variant?.05:0):-2.945+(variant?.05:0); // sofa AABB centre
+  const artX=right-.045, artY=1.27, artZ=isB?-3.025+(variant?.05:0):-2.945+(variant?.05:0); // sofa AABB centre
   const printMap=interiorTextures.get('living-print',()=>{
     const canvas=document.createElement('canvas');
     canvas.width=650;canvas.height=284;
@@ -116,13 +116,13 @@ export function addLiving(ctx) {
     auraCanvas.width=512;auraCanvas.height=256;
     const aura=auraCanvas.getContext('2d');
     aura.shadowBlur=27;aura.shadowColor='#ffcf72';
-    aura.fillStyle='#ffd48b';aura.fillRect(56,44,400,168);
+    aura.fillStyle='#ffd48b';aura.fillRect(42,38,428,180);
     const auraMap=new THREE.CanvasTexture(auraCanvas);
     auraMap.colorSpace=THREE.SRGBColorSpace;
     return auraMap;
   });
   const auraMaterial=new THREE.MeshBasicMaterial({map:auraMap,transparent:true,depthWrite:false,opacity:.75,toneMapped:false});
-  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.295,1.23),auraMaterial);
+  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.91,.96),auraMaterial);
   auraMesh.position.z=-.024;
   artGroup.add(auraMesh);
 

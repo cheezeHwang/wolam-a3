@@ -82,7 +82,7 @@ export function buildUnit(c) {
     }
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
-  const openings=B?[[.70,3.10],[4.20,5.70,1],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
+  const openings=B?[[.80,3.20],[4.20,5.70,1],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
     [[variant?.80:.90,variant?3.20:3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]] // bed1 window: A2 only shifted -100 (plan p.84); A1/A-H p.9/57;
   const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
   const frontT=(B?.435:.465)-(variant?.05:0);

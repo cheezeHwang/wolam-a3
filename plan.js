@@ -302,40 +302,40 @@ function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "bas
 
 function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=false,fridgeFinish,storageOpen=false,entryDoor=false}) {
   const entry=pantryPlan(true,"basic",false,entryDoor);
-  const rear = b2 ? 42 : 41;
+  const rear = b2 ? 50 : 41;
   const acWall = b2 ? 748 : 750;
   const balconyY = b2 ? 244 : 245;
   const upgraded = kitchen==='upgrade';
-  const kitchenFixtures = kitchenBank(526,49,false,{upgraded,storage:!upgraded && fridgeStorage,open:storageOpen,fridgeFinish}) +
+  const kitchenFixtures = kitchenBank(526,b2?55:49,false,{upgraded,storage:!upgraded && fridgeStorage,open:storageOpen,fridgeFinish}) +
     wardrobe(700,102,41,135,1) + translated(738,116,'<g transform="rotate(90)">'+sink(0,0,46,29)+'</g>') +
     translated(738,196,'<g transform="rotate(90)">'+burner(0,0)+'</g>') +
-    dining(565,158) + (island ? kitchenIsland(617,152,31,77,true) : '');
+    dining(565,158) + (island ? kitchenIsland(617,130.5,31,77,true) : '');
   return {
     silhouette:`M0 ${rear}H195V72H344V${rear}H648V0H${acWall}V96H756V374H0Z`,
     perimeter:`M${entry.dl} ${entry.dz}H195V${rear}H0V374H756V96H${acWall}V0H648V${rear}H344V${entry.dz}H${entry.dr}`,
     walls:`M81 50V141H100M134 143H177V50H81
       M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
-      M481 143H519V45M648 43V96M691 96H756M648 96H663
+      M481 143H519V${b2?50:45}M648 ${b2?50:43}V96M691 96H756M648 96H663
       M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
       M643 374V${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
-    voids:[[181,79,36,60],[485,54,31,86],[698,251,52,40]],
+    voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],[698,251,52,40]],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
       ...(merged ? [room('침실2','M184 201H439V370H184Z',312,242,study(216,253)+nursery(342,253))] : [
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실','M447 182H639V370H447Z',533,237,'<g transform="translate(1093 0) scale(-1 1)">'+lounge(458,236)+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
-      room('드레스룸','M4 47H78V145H4Z',43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
+      room('거실','M447 182H639V370H447Z',533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,
       entry.area,
       room('욕실1','M362 56H477V139H362Z',427,95,bath(365,59,40,74)+sink(410,65,24,21)+toilet(447,64),'plan-tile',true),
-      room('주방',`M523 47H645V100H752V${balconyY-3}H643V182H523Z`,662,124,kitchenFixtures),
+      room('주방',`M523 ${b2?55:47}H645V100H752V${balconyY-3}H643V182H523Z`,662,124,kitchenFixtures),
       room('실외기실',`M652 6H${acWall-4}V92H652Z`,696,34,equipment(659,47),'plan-tile',true),
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],
-    openings:[windowLine(36,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(471,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
+    openings:[windowLine(41,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(471,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
     doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,245,29,180,true)],
     widthMarks:[0,180,327,443,643,756],
     widths:['3,500','2,860','2,260','3,885','2,205'],
