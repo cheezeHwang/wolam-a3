@@ -747,11 +747,13 @@ function* buildInteriorGenerator(container, {type, dong, floor, ho, options, mir
       if(typeof v.overview==='boolean'&&overview!==v.overview)setOverview(v.overview);
       jump(v.room,true);
       const bedroomChanged=activeRoom.name==='침실2'&&typeof v.merged==='boolean'&&v.merged!==merged;
-      if(findRoom(v.room)&&!bedroomChanged){
+      const pantryRemoved=!findRoom(v.room)&&String(v.room).endsWith('팬트리');
+      if((findRoom(v.room)||pantryRemoved)&&!bedroomChanged){
         const [x,z]=nearestOpen(v.x,v.z);
         if(isWalkable(x,z)){
           pos.set(x,v.y,z);desired.copy(pos);
           yaw=targetYaw=v.yaw;pitch=targetPitch=v.pitch;targetFov=camera.fov=v.targetFov;
+          camera.position.copy(pos);camera.rotation.set(pitch,yaw,0);
         }
       }
       orbit=v.orbit;tilt=v.tilt;distance=v.distance;camera.updateProjectionMatrix();dirty=true;
