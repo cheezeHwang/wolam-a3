@@ -87,3 +87,7 @@
 ## 2026-12-21 Gemini 패치 기계 적용·배포본 재생성
 
 Gemini(메인 개발자)가 작성한 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js에 B 후면 깊이 상수(bRear: B1 6,465/B2 6,310mm)와 거실 구조·마감면 상수(좌측 구조 8.72, 마감 +15mm, 마감 유효폭 3,650mm, 우측 구조 +12mm)를 도입해 footprint·후면 벽·우물천장 중심을 상수 기준으로 교체했고, living.js 소파벽(12.397)·reveal, decor.js 3D 라운지 bounds(8.735–12.397), photo-lounge.js 좌우 경계·centerX·sofaBack(12.385)·소파 AABB 측정(updateMatrixWorld 후 precise setFromObject)을 패치대로 반영했다. 검증: 소스 JS 67개 문법 통과, 반사 심볼 잔존 0건(소스·배포본), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-G7N533BQ, interior-SNJ52NQA, site-52BGAQ2A, chunk 3개)와 preview.html, wolam-a3.html 3,417,675 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함 확인). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 2차 패치 기계 적용·배포본 재생성
+
+Gemini(메인 개발자) 2차 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. living.js: 3D 소파 메쉬를 sofaGroup으로 분리해 AABB 높이 811mm(실사화와 동일)로 스케일, 액자 1,600×680mm·aura 2,295×1,230mm로 통일. plan.js: 2D 평면도 침실1 창호 시작 위치를 A2만 41, 그 외 46으로 분기. blocker는 obstacles 배열에만 기록하고 furniture에 메쉬를 추가하지 않음을 확인했다(interior.js). 검증: 소스 JS 65개·번들 6개 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-THN2KY2P, interior-WW4PLP7W, site-52BGAQ2A, chunk 3개; 미변경 청크 해시 기존 일치 확인)와 preview.html, wolam-a3.html, wolam-a3.zip(80개 파일, 도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

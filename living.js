@@ -21,6 +21,7 @@ export function addLiving(ctx) {
   const lengths = [.69,.69,.79]; // frame-included AABB B 2,080 / A 2,160 (armrest), depth 1,100
   const depths = [.80,.80,1.075];
   const sofaBase = mat(0xb5b2a8,.97);
+  const sofaStart = furniture.children.length;
   seats.forEach((z,i) => {
     const d = depths[i];
     const x = sofaX-(d-.82)*.48;
@@ -62,6 +63,7 @@ export function addLiving(ctx) {
   const botMaterial=mat(0xffffff,1);botMaterial.map=botanicalMap;
   const print=box(.003,.275,.26,right-.443,.662,-3.33+sofaOffset,botMaterial,furniture,false);
   print.rotation.set(-.24,0,.26);
+  const sofaGroup=new THREE.Group(); for(const part of furniture.children.slice(sofaStart))sofaGroup.add(part); sofaGroup.updateMatrixWorld(true); const sofaBounds=new THREE.Box3().setFromObject(sofaGroup,true); const sofaSize=sofaBounds.getSize(new THREE.Vector3()); const sofaSy=.811/sofaSize.y; sofaGroup.scale.y=sofaSy; sofaGroup.position.y=sofaBounds.min.y*(1-sofaSy); furniture.add(sofaGroup);
 
   const rug=mat(0xd4d1ca,1);
   rug.map=M.rug.map;
@@ -100,7 +102,7 @@ export function addLiving(ctx) {
   });
   const art=mat(0xffffff,.93);art.map=printMap;
   const frame=mat(0x635749,.63);
-  const frameWidth=1.457, frameHeight=.619;
+  const frameWidth=1.60, frameHeight=.68;
   const artGroup=new THREE.Group();
   furniture.add(artGroup);
   artGroup.position.set(artX,artY,artZ);
@@ -120,7 +122,7 @@ export function addLiving(ctx) {
     return auraMap;
   });
   const auraMaterial=new THREE.MeshBasicMaterial({map:auraMap,transparent:true,depthWrite:false,opacity:.75,toneMapped:false});
-  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.09,1.12),auraMaterial);
+  const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(2.295,1.23),auraMaterial);
   auraMesh.position.z=-.024;
   artGroup.add(auraMesh);
 

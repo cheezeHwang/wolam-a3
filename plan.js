@@ -245,7 +245,7 @@ function pantryPlan(b,mode,accessible,entryDoor){
 }
 
 function aPlan(accessible, a2, {merged = false, pantry = "basic", kitchen = "basic", island=false, fridgeStorage=false, fridgeFinish,storageOpen=false, entryDoor=false}) {
-  const windowStart = 46;
+  const windowStart = a2 ? 41 : 46;
   const roomTwoDoor = accessible ? 439 : 428;
   const entry=pantryPlan(false,pantry,accessible,entryDoor);
   const pantryEdge=entry.edge;
