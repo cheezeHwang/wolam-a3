@@ -317,7 +317,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       M249 141H220V68M220 78H249V68M220 141H191${entry.walls}M366 53H481V143H480M441 143H366V65
       M481 143H519V${b2?50:45}M648 ${b2?50:43}V96M691 96H756M648 96H663
       M180 374V199H${merged ? 391 : 279}${merged ? "" : "M326 374V199H391"}M443 374V199H435
-      M643 374V${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
+      M636.7 374V${balconyY-3.5}M643 374V${balconyY}M633.2 ${balconyY}H652M687 ${balconyY}H756M694 ${balconyY}V294H756`,
     voids:[[181,79,36,60],[485,b2?58:54,31,b2?82:86],[698,251,52,40]],
     rooms:[
       room('침실1','M5 146H176V370H5Z',81,225,bed(104,207,58)),
@@ -325,7 +325,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
         room('침실2','M184 201H323V370H184Z',253,231,study(216,249)),
         room('침실3','M330 201H439V370H330Z',383,231,nursery(342,248))
       ]),
-      room('거실','M447 182H639V370H447Z',533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
+      room('거실','M447 182H633V370H447Z',533,237,'<g transform="translate(632.6 238.8) scale(-1.154 .922)">'+lounge(0,0)+'</g><g transform="translate(1093 0) scale(-1 1)">'+rect(625,260,10,84,cabinetry,furnitureLine,2)+'</g>'),
       room('드레스룸',`M4 ${b2?55:47}H78V145H4Z`,43,94,wardrobe(8,58,20,81,1),'plan-oak',true),
       room('욕실2','M85 55H173V139H85Z',131,90,sink(145,62,23,23)+toilet(129,101),'plan-tile',true),
       entry.foyer,
@@ -336,7 +336,7 @@ function bPlan(b2, {merged = false, kitchen="basic",island=false,fridgeStorage=f
       room('발코니',`M647 ${balconyY+4}H690V298H752V370H647Z`,679,281,laundry(701,301),'plan-tile',true)
     ],
     openings:[windowLine(41,374,123),windowLine(216,374,77),windowLine(353,374,62),windowLine(471,374,139),windowLine(699,374,42),windowLine(756,116,62,true),windowLine(acWall,8,51,true)],
-    doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,245,29,180,true)],
+    doors:[entry.swings,entry.external,door(102,143,32,270),...(merged ? [] : [door(326,200,46,0,true)]),door(442,200,50,0,true),door(480,143,39,180),door(660,96,28),door(656,balconyY,29,180,true)],
     widthMarks:[0,180,327,443,643,756],
     widths:['3,500','2,860','2,260','3,885','2,205'],
     overallWidth:'14,710',

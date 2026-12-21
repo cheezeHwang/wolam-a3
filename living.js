@@ -1,4 +1,4 @@
-import {addPhotoLounge} from './photo-lounge.js';
+import {addPhotoLounge,artworkHaloTexture,artworkHaloMaterial} from './photo-lounge.js';
 
 export function addLiving(ctx) {
   if(ctx.photo){
@@ -30,7 +30,7 @@ export function addLiving(ctx) {
     upholstered(d+.025,.15,lengths[i]-.006,x,.433,z,ivory,.073);
     upholstered(.22,.36,lengths[i]-.012,right-.178,.636,z,ivory,.11).rotation.z=-.11;
   });
-  upholstered(.75,.24,.15,sofaX+.02,.544,isB?-3.93:-3.95+sofaOffset,ivory,.073);
+  upholstered(.75,.24,.15,sofaX+.02,.544,isB?-3.81+sofaOffset:-3.95+sofaOffset,ivory,.073);
   blocker(sofaX,-3.26+sofaOffset,.86,1.40);
   blocker(sofaX-.15,-2.26+sofaOffset,1.18,.78);
   for(const [z,dye,roll] of [[-3.67,green,.23],[-3.33,white,-.24],[-2.25,rose,.28]]){
@@ -111,17 +111,8 @@ export function addLiving(ctx) {
   box(frameWidth,frameHeight,.029,0,0,0,frame,artGroup,false);
   box(frameWidth-.026,frameHeight-.026,.002,0,0,.016,art,artGroup,false);
 
-  const auraMap=interiorTextures.get('living-print-aura',()=>{
-    const auraCanvas=document.createElement('canvas');
-    auraCanvas.width=512;auraCanvas.height=256;
-    const aura=auraCanvas.getContext('2d');
-    aura.shadowBlur=27;aura.shadowColor='#ffcf72';
-    aura.fillStyle='#ffd48b';aura.fillRect(42,38,428,180);
-    const auraMap=new THREE.CanvasTexture(auraCanvas);
-    auraMap.colorSpace=THREE.SRGBColorSpace;
-    return auraMap;
-  });
-  const auraMaterial=new THREE.MeshBasicMaterial({map:auraMap,transparent:true,depthWrite:false,opacity:.75,toneMapped:false});
+  const auraMap=interiorTextures.get('living-print-aura',()=>artworkHaloTexture(THREE));
+  const auraMaterial=artworkHaloMaterial(THREE,auraMap);
   const auraMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.91,.96),auraMaterial);
   auraMesh.position.z=-.024;
   artGroup.add(auraMesh);

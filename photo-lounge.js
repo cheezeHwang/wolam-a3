@@ -1,6 +1,28 @@
 import {addCoffee} from './photo-coffee.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+export function artworkHaloTexture(THREE) {
+  const canvas=document.createElement('canvas');
+  canvas.width=640;canvas.height=320;
+  const ctx=canvas.getContext('2d'), w=640, h=320;
+  const gradient=ctx.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const dx=Math.max(0,Math.abs(x-w/2)-267);
+    const dy=Math.max(0,Math.abs(y-h/2)-112);
+    const fade=Math.max(0,1-Math.hypot(dx,dy)/47)**2;
+    const offset=(y*w+x)*4;
+    gradient.data.set([255,212,153,Math.round(fade*158)],offset);
+  }
+  ctx.putImageData(gradient,0,0);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=8;
+  return texture;
+}
+export function artworkHaloMaterial(THREE,map) {
+  return new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+}
+
 export function addPhotoLounge({THREE,box,mat,M,furniture,blocker,isB,frontT,interiorTextures}) {
   const left=isB?8.735:3.60, right=isB?12.32:7.20;
   const centerX=x=>(left+(isB?right-.012:right))/2+x-5.40;
@@ -221,9 +243,7 @@ function addSofa({THREE,mat,furniture,blocker,interiorTextures}) {
   const art=fabric('Textured abstract linen canvas',0xffffff,artMap,artMap);
   art.bumpScale=.0002;
   add(new THREE.PlaneGeometry(1.574,.654),art,0,0,.0155,artwork,false);
-  add(new THREE.PlaneGeometry(1.91,.96),new THREE.MeshBasicMaterial({
-    map:halo,transparent:true,depthWrite:false,toneMapped:false
-  }),0,0,-.024,artwork,false);
+  add(new THREE.PlaneGeometry(1.91,.96),artworkHaloMaterial(THREE,halo),0,0,-.024,artwork,false);
 
   const opal=new THREE.MeshStandardMaterial({
     name:'Warm opal glass',color:0xfffaf0,emissive:0xffecd3,emissiveIntensity:1.28,roughness:.32
@@ -357,16 +377,6 @@ function sofaTextures(THREE) {
     wave('#e0d8cb',()=>{ctx.moveTo(0,358);ctx.bezierCurveTo(135,339,213,321,351,361);ctx.bezierCurveTo(417,380,517,380,567,384);ctx.lineTo(0,384);});
     speckle(ctx,w,h,38000,'rgba(255,252,236,.30)','rgba(89,79,68,.17)',1.37);
   });
-  const halo=canvasMap(640,320,(ctx,w,h)=>{
-    const gradient=ctx.createImageData(w,h);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const dx=Math.max(0,Math.abs(x-w/2)-267);
-      const dy=Math.max(0,Math.abs(y-h/2)-112);
-      const fade=Math.max(0,1-Math.hypot(dx,dy)/47)**2;
-      const offset=(y*w+x)*4;
-      gradient.data.set([255,212,153,Math.round(fade*158)],offset);
-    }
-    ctx.putImageData(gradient,0,0);
-  });
+  const halo=artworkHaloTexture(THREE);
   return [boucle, boucleHeight, botanical, linenRelief, carpet, artMap, halo];
 }

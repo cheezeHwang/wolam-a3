@@ -177,7 +177,7 @@ export function buildUnit(c) {
   }
   // The recessed living-room ceiling is 100 mm above the 2,300 mm main plane.
   const tw=B?2.45:2.4, td=variant?(B?2.22:2.27):(B?2.17:2.22);
-  const tx=B?(bLivingLeftStruct+bLivingRightStruct)/2:5.40, tz=B?frontT+.86+td/2:2.0; // recess depth A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147)
+  const tx=B?(bLivingLeftStruct+bLivingRightStruct)/2:5.40, tz=B?frontT+.86+td/2:2.0; // B axis 100+3,600+185=3,885 (8.62..12.505); recess A1/A-H/B2 2,220, A2 2,270 (p.99), B1 2,170 (p.147); tz frontT+.86+td/2
   const cap=(l,r,f,b,h=2.3)=>box(r-l,.105,b-f,(l+r)/2,h+.0525,(f+b)/2,M.white,ceiling,true);
   if(o.lighting==='direct'){
     cap(0,width,0,depth);
