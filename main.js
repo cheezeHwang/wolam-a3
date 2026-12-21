@@ -220,14 +220,44 @@ function sceneFailure(name,error){
   if(name==='site')switchMode('aerial');else navigate('plan');
   toast('3D 화면을 열 수 없습니다. WebGL을 지원하는 브라우저에서 하드웨어 가속을 켜 주세요.');
 }
+// Interior preload scheduler: warm the interior module graph during idle
+// time (or on entry-button intent) so entering the photorealistic page
+// does not pay the full download/parse cost on the click. Behavior,
+// features and quality are unchanged; wolamBoot dedupes the links.
+let interiorPreloadDone=false,interiorPreloadIdle=0,interiorPreloadTimer=0,siteLoads=0;
+function cancelInteriorPreload(){
+  if(interiorPreloadIdle&&window.cancelIdleCallback)cancelIdleCallback(interiorPreloadIdle);
+  interiorPreloadIdle=0;
+  clearTimeout(interiorPreloadTimer);interiorPreloadTimer=0;
+}
+function preloadInterior(force=false){
+  if(interiorPreloadDone||interiorModule)return;
+  if(!force&&siteLoads>0){scheduleInteriorPreload();return}
+  cancelInteriorPreload();
+  wolamBoot.preload('interior',force);
+  interiorPreloadDone=true;
+}
+function scheduleInteriorPreload(){
+  if(interiorPreloadDone||interiorModule||interiorPreloadIdle||interiorPreloadTimer)return;
+  const run=()=>{
+    interiorPreloadIdle=0;interiorPreloadTimer=0;
+    if(document.hidden||view==='inside')return;
+    if(siteLoads>0){scheduleInteriorPreload();return}
+    preloadInterior();
+  };
+  if(window.requestIdleCallback)interiorPreloadIdle=requestIdleCallback(run,{timeout:2000});
+  else interiorPreloadTimer=setTimeout(run,250);
+}
+window.addEventListener('pagehide',cancelInteriorPreload);
+window.addEventListener('pageshow',scheduleInteriorPreload);
 async function loadScene(name,init){
   const id=++version,loading=$('loading');
   const isCurrent=()=>id===version;
   loading.querySelector('span').textContent=name==='site'
     ?'3D 단지를 불러오고 있습니다':'실내 모델을 불러오고 있습니다';
   loading.hidden=false;
-  if(name==='interior')startPerf('enter');
-  wolamBoot.preload(name);
+  if(name==='interior'){startPerf('enter');preloadInterior(true)}
+  else{cancelInteriorPreload();siteLoads++;wolamBoot.preload(name)}
   try{
     const scene=name==='site'?import('./site.js'):import('./interior.js');
     const [mod]=await Promise.all([scene,loadingFrame()]);
@@ -238,7 +268,10 @@ async function loadScene(name,init){
     }
   }catch(error){
     if(isCurrent())sceneFailure(name,error);
-  }finally{if(isCurrent())loading.hidden=true}
+  }finally{
+    if(name==='site'){siteLoads=Math.max(0,siteLoads-1);scheduleInteriorPreload()}
+    if(isCurrent())loading.hidden=true;
+  }
 }
 function setAuto(enabled){
   auto=enabled;
@@ -337,6 +370,7 @@ function movePlan(factor=1){
 function resetPlan(){scale=1;movePlan()}
 const flipped=()=>selectedHome()&&isMirrored(dong,line);
 function renderPlan(){
+  preloadInterior();
   resetPlan();
   $('types').innerHTML=Object.keys(areas).map(t=>'<button class="'+(t===type?'active':'')+'" aria-pressed="'+(t===type)+'" data-type="'+t+'">'+t+'</button>').join('');
   all('[data-type]').forEach(el=>el.onclick=()=>{
@@ -582,6 +616,11 @@ if(['#kitchen','#storage','#fridge'].includes(location.hash)){
     navigate('inside','냉장고장');
   }
 }
+for(const el of [...all('[data-nav="inside"]'),$('visit'),$('finder').querySelector('.go')].filter(Boolean)){
+  for(const event of ['pointerenter','pointerdown','focusin'])
+    el.addEventListener(event,()=>preloadInterior(true),{passive:true});
+}
+scheduleInteriorPreload();
 if(view==='home'&&mode==='aerial')aerial.reset();
 for(const query of [compactView,matchMedia('(orientation:landscape)')]){
   query.addEventListener('change',()=>{

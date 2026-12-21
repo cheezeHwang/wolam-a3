@@ -10,18 +10,32 @@
 <link rel="preload" href="./assets/pretendard.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 const wolamBoot = (() => {
-  const scenes = {"site": ["./modules/site-XOOB6JJL.js", "./modules/chunk-XILK5OK2.js", "./modules/chunk-EXE4TZJ4.js"], "interior": ["./modules/interior-56AIBH2C.js", "./modules/chunk-TGIRHSQ6.js", "./modules/chunk-XILK5OK2.js", "./modules/chunk-EXE4TZJ4.js"]};
+  const scenes = {"site": ["./modules/site-3JSUDMTI.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"], "interior": ["./modules/interior-AOVNENO7.js", "./modules/chunk-BGE5Q4L4.js", "./modules/chunk-UOVWUZUR.js", "./modules/chunk-Y7YIOWK4.js"]};
   const loaded = new Set();
+  const normalize = href => {
+    try { return new URL(href, location.href).href; } catch { return href; }
+  };
+  for (const link of document.querySelectorAll('link[rel="modulepreload"]')) {
+    if (link.href) loaded.add(normalize(link.href));
+  }
   const site = ['#a3','#site','#garden','#drone'];
   const legacySite = ['#district','#market','#b2','#podium','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'];
-  function preload(scene) {
+  function preload(scene, force = false) {
+    const connection = navigator.connection;
+    if (!force && connection && (connection.saveData ||
+        ['slow-2g','2g'].includes(connection.effectiveType))) return;
     for (const href of scenes[scene] || []) {
-      if (loaded.has(href)) continue;
+      const url = normalize(href);
+      if (loaded.has(url)) continue;
       const link = document.createElement('link');
       link.rel = 'modulepreload';
-      link.href = href;
+      link.href = url;
+      link.addEventListener('error', () => {
+        loaded.delete(url);
+        link.remove();
+      }, {once: true});
       document.head.append(link);
-      loaded.add(href);
+      loaded.add(url);
     }
   }
   const hash = location.hash;
@@ -33,9 +47,9 @@ const wolamBoot = (() => {
   return {initial,site,legacySite,preload,portrait:(width,height) => width / height < 1.38};
 })();
 </script>
-<link rel="modulepreload" href="./modules/main-MXAEXJYI.js">
-<link rel="modulepreload" href="./modules/chunk-TGIRHSQ6.js">
-<link rel="modulepreload" href="./modules/chunk-EXE4TZJ4.js">
+<link rel="modulepreload" href="./modules/main-EUE4C5FI.js">
+<link rel="modulepreload" href="./modules/chunk-BGE5Q4L4.js">
+<link rel="modulepreload" href="./modules/chunk-UOVWUZUR.js">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -276,5 +290,5 @@ const wolamBoot = (() => {
 <a href="wolam-a3.zip" download>소스 코드 ZIP 저장 <i data-i="download" data-size="14"></i></a></div>
 </div></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="./modules/main-MXAEXJYI.js"></script>
+<script type="module" src="./modules/main-EUE4C5FI.js"></script>
 </body></html>

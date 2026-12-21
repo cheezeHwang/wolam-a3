@@ -12,16 +12,30 @@
 const wolamBoot = (() => {
   const scenes = /* scene preload manifest */ {};
   const loaded = new Set();
+  const normalize = href => {
+    try { return new URL(href, location.href).href; } catch { return href; }
+  };
+  for (const link of document.querySelectorAll('link[rel="modulepreload"]')) {
+    if (link.href) loaded.add(normalize(link.href));
+  }
   const site = ['#a3','#site','#garden','#drone'];
   const legacySite = ['#district','#market','#b2','#podium','#fire','#south','#west','#east','#north','#gate','#decks','#cafe','#north-stair'];
-  function preload(scene) {
+  function preload(scene, force = false) {
+    const connection = navigator.connection;
+    if (!force && connection && (connection.saveData ||
+        ['slow-2g','2g'].includes(connection.effectiveType))) return;
     for (const href of scenes[scene] || []) {
-      if (loaded.has(href)) continue;
+      const url = normalize(href);
+      if (loaded.has(url)) continue;
       const link = document.createElement('link');
       link.rel = 'modulepreload';
-      link.href = href;
+      link.href = url;
+      link.addEventListener('error', () => {
+        loaded.delete(url);
+        link.remove();
+      }, {once: true});
       document.head.append(link);
-      loaded.add(href);
+      loaded.add(url);
     }
   }
   const hash = location.hash;
