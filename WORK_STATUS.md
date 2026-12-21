@@ -103,3 +103,7 @@ Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shel
 ## 2026-12-21 Gemini 후속 패치 2 기계 적용·배포본 재생성
 
 Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: 기준축(100+3,600+185=3,885, 8.62..12.505)·우물천장 주석 보강(코드 불변). photo-lounge.js: artworkHaloTexture(THREE)·artworkHaloMaterial(THREE,map) 공용 함수 export(640×320, dx267·dy112·r47·alpha158), halo 생성·재질을 공용 함수로 교체. living.js: 공용 함수 import, B 팔걸이 -3.93→-3.81+sofaOffset, aura 512 canvas/shadowBlur/opacity .75 블록을 공용 함수 호출로 교체. plan.js: bPlan 벽 M636.7/M643/M633.2 분기, 거실 H639→H633, 발코니 door y를 balconyY로 연동. 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, planSVG 5종 출력 확인(B형 636.7·H633 반영), 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-Q4LPCEW7, interior-2DGUB5AT, site-52BGAQ2A, chunk 3개; 구 main-WSRF3FOT·interior-BHOYVUBE 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,854 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 후속 패치 3 기계 적용·배포본 재생성
+
+Gemini 패치를 Muse가 임의 수정 없이 기계적으로 적용했다. shell.js: B1(variant=false) 발코니 단올림 구역 wet [13.605,width,1.775,2.52,-.03]을 B 배열 앞에 추가, B 침실1 창호 개구부를 variant 분기(B2 [4.20,5.70,1] 유지, B1 [4.20,5.70,1.2,2.3]). 검증: 소스·번들 JS 문법 통과, 반사 심볼 잔존 0건, 로컬 서버 주요 경로 200. 배포본 재생성: modules/ 분할 빌드(main-SI7IV2YD, interior-IOSJP6NS, site-XWKNAM3W, chunk-IJUPF3R2/IEOEYVST/UOVWUZUR; 구 main-Q4LPCEW7·interior-2DGUB5AT·site-52BGAQ2A·chunk-Y7YIOWK4 제거 — 원격에서도 삭제 필요)와 preview.html, wolam-a3.html 3,417,911 bytes, wolam-a3.zip 80개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.

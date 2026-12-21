@@ -24,7 +24,7 @@ export function buildUnit(c) {
   const wet=baths.map(b=>[b.x0,b.x1,b.z0,b.z1,b.level]);
   if(!pantry.large)wet.push([pantry.left,pantry.right,pantry.front,pantry.rear,pantry.level]);
   wet.push([B?f.left-.50:pantry.large?pantry.face:pantry.right,B?pantry.left:f.right+.50,f.step,f.doorZ+.09,pantry.level]);
-  wet.push(...(B?[[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
+  wet.push(...(B?[...(variant?[]:[[13.605,width,1.775,2.52,-.03]]),[12.6,width,0,2.52,-.075],[12.66,width,5.4,depth,-.05]]:
     [[6.9,9.19,5.98,8.14,-.075],[0,2.75,6.5,8.14,-.05]]));
   const bRear=variant?6.31:6.465, bLivingLeftStruct=8.72, bLivingRightStruct=bLivingLeftStruct+3.60; // B living 3,600 (2023 plan p.132/176) over interior 3,650
   const footprintRects=B?[[0,width,0,bRear],[12.6,width,bRear,depth]]:[[0,width,0,5.99],[0,9.19,5.99,8.14],[9.19,11.04,5.99,6.17],[11.04,width,5.99,6.465]];
@@ -82,7 +82,7 @@ export function buildUnit(c) {
     }
     blocker(v?f:center,v?center:f,v?t:len,v?len:t);
   };
-  const openings=B?[[.80,3.20],[4.20,5.70,1],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
+  const openings=B?[[.80,3.20],variant?[4.20,5.70,1]:[4.20,5.70,1.2,2.3],[6.87,8.07,1],[9.17,11.87],[13.615,14.415,1.10,2.10]]:
     [[variant?.80:.90,variant?3.20:3.30],[4.06,6.76],[7.78,9.28,1],[10.42,11.92,1]] // bed1 window: A2 only shifted -100 (plan p.84); A1/A-H p.9/57;
   const frontPanes=B?['bed1','bed2','bed3','living','balcony']:['bed1','living','bed2','bed3'];
   const frontT=(B?.435:.465)-(variant?.05:0);
