@@ -118,10 +118,18 @@ export function createInteriorSession(container,{photo=false}={}){
       }
       return solar;
     },
-    getPhotoResources(){
+    // Split so the PMREM environment (the expensive part) and the AO
+    // renderer can be created at different stages of photo entry.
+    getPhotoEnvironment(){
       environment??=createPhotoEnvironment(renderer);
+      return environment.texture;
+    },
+    getPhotoRenderer(){
       photoRenderer??=createPhotoRenderer(renderer);
-      return {environment:environment.texture,photoRenderer};
+      return photoRenderer;
+    },
+    getPhotoResources(){
+      return {environment:this.getPhotoEnvironment(),photoRenderer:this.getPhotoRenderer()};
     },
     setShadowSize(size){
       if(sun.shadow.mapSize.x===size&&sun.shadow.mapSize.y===size)return;

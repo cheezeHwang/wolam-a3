@@ -32,18 +32,44 @@ function reflectionProbe() {
   return map;
 }
 
-function windowTerms(glazing, width, depth, sign, frontT) {
-  const decimals = v => Number(v).toFixed(4);
-  return glazing.map(aperture => {
+// Aperture/lamp data is passed as uniforms (fixed-size arrays) instead of
+// being baked into the shader source, so one compiled program is shared
+// across unit types and options instead of recompiling per signature.
+export const MAX_PHOTO_WINDOWS = 16;
+export const MAX_PHOTO_LAMPS = 12;
+
+export function buildApertureData(glazing, width, depth, sign, frontT) {
+  const centers = [], axes = [], sizes = [];
+  for (const aperture of (glazing || []).slice(0, MAX_PHOTO_WINDOWS)) {
     const {a, b, low, high} = aperture;
     const along = (a + b) / 2;
     const across = aperture.f ?? frontT / 2;
     const x = sign * ((aperture.v ? across : along) - width / 2);
     const z = depth / 2 - (aperture.v ? along : across);
     const direction = aperture.v ? [-sign * Math.sign(across - width / 2), 0] : [0, Math.sign(across - depth / 2)];
-    const center = [x, (low + high) / 2, z].map(decimals).join(',');
-    return `windowBounce(vec3(${center}), vec2(${direction.map(decimals)}), ${decimals(b - a)}, ${decimals(high - low)});`;
-  }).join('\n');
+    centers.push(new THREE.Vector3(x, (low + high) / 2, z));
+    axes.push(new THREE.Vector2(direction[0], direction[1]));
+    sizes.push(new THREE.Vector2(b - a, high - low));
+  }
+  while (centers.length < MAX_PHOTO_WINDOWS) {
+    centers.push(new THREE.Vector3());
+    axes.push(new THREE.Vector2(0, 1));
+    sizes.push(new THREE.Vector2());
+  }
+  return {centers, axes, sizes, count: Math.min((glazing || []).length, MAX_PHOTO_WINDOWS)};
+}
+
+export function buildLampData(lampPoints, width, depth, sign) {
+  const positions = [], params = [];
+  for (const [x, y, z, strength, range] of lampPoints.slice(0, MAX_PHOTO_LAMPS)) {
+    positions.push(new THREE.Vector3((x - width / 2) * sign, y, depth / 2 - z));
+    params.push(new THREE.Vector2(strength, range));
+  }
+  while (positions.length < MAX_PHOTO_LAMPS) {
+    positions.push(new THREE.Vector3());
+    params.push(new THREE.Vector2());
+  }
+  return {positions, params, count: Math.min(lampPoints.length, MAX_PHOTO_LAMPS)};
 }
 
 export function createPhotoEnvironment(renderer, target) {
@@ -64,7 +90,7 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
   const materials = new Set();
 
   // Glazing can also register side and rear apertures through this list.
-  const apertureTerms = windowTerms(ctx.apertures || windows, width, depth, sign, frontT);
+  const apertures = buildApertureData(ctx.apertures || windows, width, depth, sign, frontT);
   const lampPoints = [
     ...baths.map(bath => [(bath.x0 + bath.x1) / 2, 2.14, (bath.z0 + bath.z1) / 2, .40, .70]),
     [ctx.tx, 2.14, isB ? 4.56 : 6.51, .38, 1.36],
@@ -75,11 +101,17 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
     [isB ? 13.63 : 1.26, 2.14, isB ? 6.33 : 7.30, .23, .65],
   ];
   if (pantry.corridor) lampPoints.push([pantry.corridor.center,2.14,pantry.corridor.rear-.22,.36,.60]);
-  const lampTerms = lampPoints.map(([x,y,z,strength,range]) => {
-    const xyz = [(x - width / 2) * sign, y, depth / 2 - z].map(v=>v.toFixed(3)).join(',');
-    return `ceilingBounce(vec3(${xyz}), ${strength.toFixed(3)}, ${range.toFixed(3)});`;
-  }).join('\n');
-  const signature = `${apertureTerms}|${lampTerms}`;
+  const lamps = buildLampData(lampPoints, width, depth, sign);
+  const uniforms = {
+    photoDay: day, photoOverview: overview, photoLamps: emit,
+    photoWindowCenter: {value: apertures.centers},
+    photoWindowAxis: {value: apertures.axes},
+    photoWindowSize: {value: apertures.sizes},
+    photoWindowCount: {value: apertures.count},
+    photoLampPosition: {value: lamps.positions},
+    photoLampParams: {value: lamps.params},
+    photoLampCount: {value: lamps.count},
+  };
 
   for (const object of objects) object.traverse(mesh => {
     if (!mesh.isMesh) return;
@@ -88,10 +120,10 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
       materials.add(material);
       const original = material.onBeforeCompile.bind(material);
       const key = material.customProgramCacheKey();
-      material.customProgramCacheKey = () => `${key}|photo-irradiance|${signature}`;
+      material.customProgramCacheKey = () => `${key}|photo-irradiance-v2`;
       material.onBeforeCompile = (shader, renderer) => {
         original(shader, renderer);
-        Object.assign(shader.uniforms,{photoDay:day, photoOverview:overview, photoLamps:emit});
+        Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = 'varying vec3 vPhotoWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', `
           #include <project_vertex>
           vec4 photoVertex = vec4(transformed,1.);
@@ -103,6 +135,13 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
         shader.fragmentShader = `
           varying vec3 vPhotoWorld;
           uniform float photoDay, photoOverview, photoLamps;
+          uniform vec3 photoWindowCenter[${MAX_PHOTO_WINDOWS}];
+          uniform vec2 photoWindowAxis[${MAX_PHOTO_WINDOWS}];
+          uniform vec2 photoWindowSize[${MAX_PHOTO_WINDOWS}];
+          uniform int photoWindowCount;
+          uniform vec3 photoLampPosition[${MAX_PHOTO_LAMPS}];
+          uniform vec2 photoLampParams[${MAX_PHOTO_LAMPS}];
+          uniform int photoLampCount;
           vec3 photoNormal;
           vec3 irradianceFill = vec3(0.);
           void windowBounce(vec3 windowCenter, vec2 axis, float width, float height) {
@@ -126,8 +165,14 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
         ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
           photoNormal = inverseTransformDirection(normal, viewMatrix);
           if (photoOverview < .5) {
-            ${apertureTerms}
-            ${lampTerms}
+            for (int i = 0; i < ${MAX_PHOTO_WINDOWS}; i++) {
+              if (i >= photoWindowCount) break;
+              windowBounce(photoWindowCenter[i], photoWindowAxis[i], photoWindowSize[i].x, photoWindowSize[i].y);
+            }
+            for (int i = 0; i < ${MAX_PHOTO_LAMPS}; i++) {
+              if (i >= photoLampCount) break;
+              ceilingBounce(photoLampPosition[i], photoLampParams[i].x, photoLampParams[i].y);
+            }
             irradiance += irradianceFill;
           }
           #include <lights_fragment_end>
@@ -146,6 +191,8 @@ export function setupPhotoLighting(scene, environment, ctx, sign, objects) {
   };
 }
 
+export const PHOTO_FIXTURE_SLOTS = 6;
+
 export function createFixtureLighting(scene, parts) {
   scene.updateMatrixWorld(true);
   const fixtures = [];
@@ -158,24 +205,40 @@ export function createFixtureLighting(scene, parts) {
       rank:0
     });
   });
-  const lights = Array.from({length:Math.min(6,fixtures.length)},()=>{
+  // Fixed slot count: the point-light count in every shader program stays
+  // constant, so entering photo mode never triggers a program recompile
+  // just because a unit type has fewer fixtures.
+  const fixedSlots = Array.from({length: PHOTO_FIXTURE_SLOTS}, () => {
     const light = new THREE.PointLight();
+    light.intensity = 0;
     scene.add(light);
     return light;
   });
-  return (position, cameraTarget, overview) => {
+  let lastKey = '';
+  function refresh(position, cameraTarget, overview) {
+    // Skip the sort/rewrite when the camera has not moved enough for the
+    // fixture ranking to change.
+    const key = [overview ? 1 : 0,
+      Math.round(position.x * 4), Math.round(position.y * 4), Math.round(position.z * 4),
+      Math.round(cameraTarget.x * 4), Math.round(cameraTarget.y * 4), Math.round(cameraTarget.z * 4),
+      fixtures.reduce((sum, fixture) => sum + (fixture.parent.visible ? 1 : 0), 0)].join('/');
+    if (key === lastKey) return;
+    lastKey = key;
     for (const fixture of fixtures) {
       const distance = Math.min(position.distanceToSquared(fixture.position),cameraTarget.distanceToSquared(fixture.position)+.8);
       fixture.rank = fixture.parent.visible ? fixture.intensity / (1 + distance) : -1;
     }
     fixtures.sort((a,b)=>b.rank-a.rank);
-    for (let i=0;i<lights.length;i++) {
-      const light=lights[i], fixture=fixtures[i];
+    for (let i=0;i<fixedSlots.length;i++) {
+      const light=fixedSlots[i], fixture=fixtures[i];
+      if (!fixture) { light.intensity = 0; continue; }
       light.position.copy(fixture.position);
       light.color.copy(fixture.color);
       light.distance=fixture.distance;
       light.decay=fixture.decay;
       light.intensity=overview||fixture.rank<0?0:fixture.intensity;
     }
-  };
+  }
+  refresh.fixedSlots = fixedSlots;
+  return refresh;
 }

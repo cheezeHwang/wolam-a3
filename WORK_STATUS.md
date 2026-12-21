@@ -145,3 +145,9 @@ P0-3 datum 독립 필드 연동(수치 불변 범위): decor.js 라운지 bounds
 WORK_STATUS 창턱 근거는 GPT 검수에서 통과(I p141/185 침실2 index1, p142/186 침실3 index2, 창턱 1,200~상단 2,300)라 추가 보강 없음.
 
 검증: 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, planSVG 5종 출력·B 소파 위치 확인, 로컬 서버 주요 경로 200, 기존 통과 수치(구조폭 3,600, 소파 B 2,080/A 2,160, 아일랜드 이격 610, 창턱 1,200) 불변. 배포본 재생성: modules/(main-UY6CXBNP, interior-K5S2OQXB, site-3JSUDMTI, chunk-BGE5Q4L4/UOVWUZUR/Y7YIOWK4; 구 main-NT4KUJ3E·interior-KSLGSXNT 제거 — 원격에서도 삭제 필요), preview.html, wolam-a3.html, wolam-a3.zip 81개 파일(도면 PDF 미포함). GitHub 푸시는 메인 에이전트가 수행한다.
+
+## 2026-12-21 Gemini 실사화 로딩 패치 적용·배포본 재생성
+
+KIM 지시로 메인 코딩을 Gemini로 되돌리고, 실사화 페이지 진입 로딩 최소화(목표 2초)만 검증 대상으로 삼았다(GPT 검토 생략). Gemini 패치 항목을 적용했다: photo-lighting.js buildApertureData/buildLampData 유니폼 배열화(창호 16·램프 12 고정, customProgramCacheKey에서 signature 제거해 프로그램 공유), createFixtureLighting fixedSlots(6 고정)+refresh 캐시, photo-batching.js mergeBoxes 분리·부모 중복 제거, photo-renderer.js projParams 캐시, interior-session.js getPhotoEnvironment/getPhotoRenderer 분리, interior.js DataTexture 그림자·공유 재질(잎/커튼/액자 톤)·텍스처 생성 축소·progressive Stage1(직접 렌더 첫 프레임)/Stage2(다음 프레임 PMREM·AO·irradiance·fixture)·perf 훅(window.__wolamPerf marks)·각종 가드, main.js startPerf·loadingFrame 1rAF·drawMini 지연/합치기·buildInterior 초기값(initialFurniture/initialFan/initialNight) 전달·syncFan 가드.
+
+검증(실사화 관련만): 소스+번들 JS 72개 node --check 통과, 반사 심볼 0건, 로컬 서버 주요 경로 200, 배포본 재생성(modules main-PPLGAFWK/interior-WVUMHFIW/site-3JSUDMTI/chunk-BGE5Q4L4·UOVWUZUR·Y7YIOWK4, preview.html, wolam-a3.html, wolam-a3.zip 81개 파일·도면 PDF 미포함·CRC 정상). 헤드리스 Chromium(/opt/meta-chromium)은 Hatch WebGL domain policy로 기동이 차단돼 #photo 진입 window.__wolamPerf marks는 미실측이다. 2초 목표 달성 여부는 실기기에서 window.__wolamPerf.marks(photo-first-frame/photo-stage2)로 확인해야 한다. GitHub 푸시는 메인 에이전트가 수행한다.

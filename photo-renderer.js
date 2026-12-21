@@ -83,6 +83,19 @@ export function createPhotoRenderer(renderer) {
         #include <colorspace_fragment>
       }`
   });
+  // Projection parameters only change with fov/aspect/near/far; cache the
+  // last values so steady frames skip uniform matrix uploads.
+  let projKey = '';
+  function projParams(camera) {
+    const e = camera.projectionMatrix.elements;
+    const key = [e[0], e[5], e[10], e[14]].join('/');
+    if (key !== projKey) {
+      projKey = key;
+      uniforms.inverseProjection.value = camera.projectionMatrixInverse;
+      uniforms.projection.value = camera.projectionMatrix;
+    }
+    return uniforms;
+  }
   const scene = new THREE.Scene();
   const screen = new THREE.Mesh(quad, material);
   screen.frustumCulled = false;
@@ -91,13 +104,13 @@ export function createPhotoRenderer(renderer) {
   const size = new THREE.Vector2();
 
   return {
+    projParams,
     render(interior, camera, quality, cutaway) {
       if (!quality || cutaway) {
         renderer.render(interior, camera);
         return;
       }
-      uniforms.inverseProjection.value = camera.projectionMatrixInverse;
-      uniforms.projection.value = camera.projectionMatrix;
+      projParams(camera);
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) {
         target.samples = size.x*size.y<=1300000?supportedSamples:0;
@@ -114,6 +127,7 @@ export function createPhotoRenderer(renderer) {
       renderer.render(scene, screenCamera);
     },
     releaseBuffers() {
+      projKey = '';
       target.setSize(1, 1);
       uniforms.inverseProjection.value = uniforms.projection.value = null;
     },

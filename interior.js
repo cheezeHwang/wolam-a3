@@ -17,6 +17,13 @@ import {createInteriorSession,disposeScene} from './interior-session.js';
 export {createInteriorSession};
 
 const clamp = THREE.MathUtils.clamp;
+
+// Perf marks for photo-entry loading (target: first frame within 2s).
+export function perfMark(name) {
+  const perf = window.__wolamPerf ??= {marks: {}, start: performance.now()};
+  perf.marks[name] = Math.round((performance.now() - perf.start) * 10) / 10;
+  return perf.marks[name];
+}
 const PALETTE = {walls:0xf2f0ec, warm:0xf8f3e9, white:0xfffaf0, linen:0xd5c6ab, walnut:0x795742, oak:0xb88f60, taupe:0xa68e77, green:0x546749, charcoal:0x37352f, brass:0xb39460, tile:0xc6bfb3, blue:0xc3ccd4};
 
 export function createInterior(container, settings={}, session){
@@ -30,7 +37,8 @@ export function createInterior(container, settings={}, session){
   }
 }
 
-function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored=false, onRoomChange, photo=false, quality=2, onPerformance, motion=true, lowerRoad=false}, session, ownsSession) {
+function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored=false, onRoomChange, photo=false, quality=2, onPerformance, motion=true, lowerRoad=false, initialFurniture=true, initialFan=false, initialNight=false}, session, ownsSession) {
+  perfMark(photo ? 'photo-build-start' : 'build-start');
   let photoQuality = quality === 0 || quality === 1 ? quality : 2;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd4e2eb);
@@ -62,12 +70,12 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   M.brass.metalness = .68;
   M.brass.roughness = .30;
   const texture = (kind) => interiorTextures.get(kind, () => {
-    const cvs=document.createElement('canvas'); cvs.width=cvs.height=512;
+    const size=kind==='wood'?512:256; const cvs=document.createElement('canvas'); cvs.width=cvs.height=size; const scale=size/512; c.scale(scale,scale);
     const c=cvs.getContext('2d');
     let seed=979;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     c.fillStyle=kind==='wood'?'#e6e2db':kind==='rug'?'#d9cfbc':kind==='linen'?'#e9e4d8':'#ddd6c9'; c.fillRect(0,0,512,512);
-    for(let i=0;i<9500;i++){
+    for(let i=0;i<3800;i++){
       const x=random()*512,y=random()*512;
       c.globalAlpha=random()*(kind==='rug'?.40:kind==='linen'?.26:.12);
       c.fillStyle=random()<.5?'#533c26':'#fff7e4';
@@ -126,6 +134,8 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     obj.position.set(x,y,z);obj.castShadow=true;obj.receiveShadow=true;parent.add(obj);return obj;
   };
   const blocker=(x,z,w,d,movable=false)=>obstacles.push({x,z,w,d,movable});
+  const sharedLeaf=mat(0x69764d), sharedCurtain=mat(0xeee7da);
+  const sharedTones=[mat(0xbd9474),mat(0xa8a68a),mat(0x686d5e)];
   const plant=(x,z,s=1)=>{
     const p=new THREE.Group();p.position.set(x,0,z);p.scale.setScalar(s);furniture.add(p);
     cylinder(.17,.135,.27,0,.135,0,M.stone,p);cylinder(.151,.151,.016,0,.258,0,M.walnut,p);
@@ -137,12 +147,12 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       const middle=origin.clone().lerp(end,.5);
       const stem=cylinder(.003,.006,delta.length(),middle.x,middle.y,middle.z,M.green,p);
       stem.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
-      const leaf=sphere(end.x, end.y+.057, end.z,.068,.116,.017,i%3===0?mat(0x69764d):M.green,p);
+      const leaf=sphere(end.x, end.y+.057, end.z,.068,.116,.017,i%3===0?sharedLeaf:M.green,p);
       leaf.rotation.set(Math.cos(a)*.53,a,Math.sin(a)*.67);
     }
   };
   const curtain=(x,z,w,h=2.4)=>{
-    const light=mat(0xeee7da);
+    const light=sharedCurtain;
     for(let k=0;k<w/.064;k++){
       const drape=cylinder(.044,.049,h,x+k*.064,h/2+.06,z+(k%2)*.024,light);
       drape.scale.z=.64;drape.userData.hideInOverview=true;
@@ -152,7 +162,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     const p=new THREE.Group();p.position.set(x,y,z);p.rotation.y=rotation;p.userData.hideInOverview=true;furniture.add(p);
     box(w,h,.036,0,0,0,M.walnut,p);
     box(w-.042,h-.043,.007,0,0,.021,M.white,p);
-    const tones=[mat(0xbd9474),mat(0xa8a68a),mat(0x686d5e)];
+    const tones=sharedTones;
     for(let i=0;i<4;i++){
       const blob=sphere(Math.sin(i*1.6+pattern)*w*.23,Math.cos(i*1.7)*h*.217,.029,w*(.12+i*.013),h*(.075+i*.016),.004,tones[(i+pattern)%3],p);
       blob.rotation.z=i*1.35;
@@ -212,10 +222,17 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   }
   // Contact shadows underneath the furniture and along low walls.
   const shadeMap=interiorTextures.get('furniture-shadow',()=>{
-    const shade=document.createElement('canvas');shade.width=shade.height=128;
-    const pen=shade.getContext('2d');
-    pen.filter='blur(10px)';pen.fillStyle='#342618';pen.fillRect(19,19,90,90);
-    return new THREE.CanvasTexture(shade);
+    const size=64, data=new Uint8Array(size*size*4);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const dx=Math.abs(x/(size-1)-.5)*2, dy=Math.abs(y/(size-1)-.5)*2;
+      const edge=Math.max(dx,dy);
+      const alpha=Math.max(0,Math.min(1,(1-edge)/.45));
+      const i=(y*size+x)*4;
+      data[i]=0x34;data[i+1]=0x26;data[i+2]=0x18;data[i+3]=Math.round(255*alpha*alpha*(3-2*alpha));
+    }
+    const map=new THREE.DataTexture(data,size,size);
+    map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+    return map;
   });
   const shadeMat=new THREE.MeshBasicMaterial({map:shadeMap,transparent:true,opacity:photo?.19:.24,depthWrite:false});
   for(const o of obstacles){
@@ -224,7 +241,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     plane.position.set(o.x,.023,o.z);plane.rotation.x=-Math.PI/2;
     (o.movable?furniture:fittings).add(plane);
   }
-  let spin=false;
+  let spin=false; furniture.visible=Boolean(initialFurniture);
 
   for(const group of [shell,fittings,furniture,ceiling]){
     group.position.set(X(0),0,depth/2);group.scale.set(sign,1,-1);
@@ -232,12 +249,26 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   for(const obj of obstacles){obj.x=X(obj.x);obj.z=Z(obj.z)}
   if(photo)batchPhotoBoxes([fittings,furniture,ceiling],M.mirror,floors);
   for(const get of [boxGeometry,roundedGeometry,cylinderGeometry,contactGeometry])get.clear();
-  const {environment,photoRenderer}=photo?session.getPhotoResources():{};
-  const photoLighting=photo?setupPhotoLighting(scene,environment,ctx,sign,[shell,fittings,furniture,ceiling]):null;
+  // Progressive photo entry: stage 1 renders the built scene directly so
+  // the first frame is not blocked by PMREM environment generation, AO
+  // renderer creation, irradiance shader patching or fixture traversal.
+  // Stage 2 (next frame) adds those and re-renders with full quality.
+  let environment, photoRenderer, photoLighting, fixtures;
+  let photoStage=photo?1:0, photoStageFrame=0;
   const renderSize=new THREE.Vector2();
   const ahead=new THREE.Vector3();
-  const fixtures=photo?createFixtureLighting(scene,[fittings,furniture,ceiling]):null;
-  const windowCenters=ctx.apertures.map(({a,b,f,v,pane})=>({
+  function ensurePhotoStage2(){
+    if(!photo||photoStage>=2||disposed)return;
+    photoStage=2;
+    environment=session.getPhotoEnvironment();
+    photoRenderer=session.getPhotoRenderer();
+    photoLighting=setupPhotoLighting(scene,environment,ctx,sign,[shell,fittings,furniture,ceiling]);
+    fixtures=createFixtureLighting(scene,[fittings,furniture,ceiling]);
+    illuminate();
+    dirty=true;
+    perfMark('photo-stage2');
+  }
+  const windowCenters=(ctx.apertures||[]).map(({a,b,f,v,pane})=>({
     x:X(v?f:(a+b)/2),z:Z(v?(a+b)/2:f),halfWidth:(b-a)/2,pane
   }));
   if(mirrored)ctx.windows=ctx.windows.map(q=>({...q,a:width-q.b,b:width-q.a}));
@@ -385,7 +416,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     illuminate();
   };
 
-  let night=false,lastSun=solar('2026-10-15',720);
+  let night=Boolean(initialNight),lastSun=solar('2026-10-15',720);
   function illuminate(){
     const {dx,dy,dz,altitude,percent}=lastSun;
     const dark=night||altitude<0;
@@ -406,7 +437,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       hemisphere.groundColor.copy(bounce);
       hemisphere.intensity = overview ? 1.95 : .63 + day * .22;
       fill.intensity = overview ? .58 : .13 + (1.-day)*.15;
-      photoLighting.illuminate({daylight:day,night:dark,cutaway:overview});
+      photoLighting?.illuminate({daylight:day,night:dark,cutaway:overview});
     }
     sky.set(0x253252).lerp(dusk,Math.min(day*3,1)).lerp(blue,day);
     paintSky(sky,day,lastSun);
@@ -414,7 +445,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     if(!overview)scene.background.copy(sky);
     renderer.shadowMap.needsUpdate=true;dirty=true;
   }
-  const setNight=value=>{night=Boolean(value);illuminate()};
+  const setNight=value=>{if(night===Boolean(value))return;night=Boolean(value);illuminate()};
   const setSun=(date,minutes,include=true,aperture='front')=>{
     site.future.visible=include;
     lastSun=solar(date,minutes,include,aperture);
@@ -511,7 +542,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
     if(photoRenderer){
       renderer.getDrawingBufferSize(renderSize);
       camera.getWorldDirection(ahead).multiplyScalar(1.65).add(camera.position);
-      fixtures(camera.position,ahead,overview);
+      fixtures?.(camera.position,ahead,overview);
       photoRenderer.render(scene,camera,photoQuality,overview);
       if(photoQuality&&!overview)photoBuffersInUse=true;
       else if(photoBuffersInUse&&!releasePhotoBuffersFrame&&!run){
@@ -526,6 +557,10 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       }
     }
     else renderer.render(scene,camera);
+    if(!hasRendered){
+      perfMark(photo ? 'photo-first-frame' : 'first-frame');
+      if(photo&&photoStage===1)photoStageFrame=requestAnimationFrame(ensurePhotoStage2);
+    }
     hasRendered=true;
     session.releaseRetired();
     if(run&&now-run.start>=run.duration){
@@ -616,6 +651,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   cleanups.push(()=>{
     disposed=true;
     cancelAnimationFrame(animation);
+    cancelAnimationFrame(photoStageFrame);
     cancelAnimationFrame(releasePhotoBuffersFrame);
     if(run){run.resolve(null);run=null;}
     input.abort();
@@ -627,7 +663,9 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
   canvas.addEventListener('pointerup',up,{signal});canvas.addEventListener('pointercancel',up,{signal});
   canvas.addEventListener('wheel',wheel,{passive:false,signal});
   window.addEventListener('keydown',keyDown,{signal});window.addEventListener('keyup',keyUp,{signal});window.addEventListener('blur',blur,{signal});
+  spin=Boolean(initialFan&&fan);
   jump('거실',true);
+  perfMark(photo ? 'photo-scene-built' : 'scene-built');
   animation=requestAnimationFrame(update);
 
   return {
@@ -650,7 +688,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       this.restoreView({...this.getView(),room:'거실',x:X(isB?11.75:6.65),z:Z(2.32),
         y:1.46,yaw:sign*1.755,pitch:-.083,targetFov:61});
     },
-    configureTerrain,go:jump, zoom, viewLake, setOverview, setNight,setSun,setFan(value){spin=Boolean(value&&fan);dirty=true;},
+    configureTerrain,go:jump, zoom, viewLake, setOverview, setNight,setSun,setFan(value){const next=Boolean(value&&fan);if(next===spin)return;spin=next;dirty=true;},
     setMotion(value){
       const enabled=Boolean(value);
       if(enabled===motion)return;
@@ -684,6 +722,7 @@ function buildInteriorScene(container, {type, dong, floor, ho, options, mirrored
       dirty=true;
     },
     setFurniture(value){
+      if(furniture.visible===Boolean(value)&&(!value||isWalkable(pos.x,pos.z)))return;
       furniture.visible=Boolean(value);
       if(value&&!isWalkable(pos.x,pos.z))jump(activeRoom.name);
       renderer.shadowMap.needsUpdate=true;dirty=true;

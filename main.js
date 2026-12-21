@@ -189,8 +189,20 @@ function stop(keepInterior=false){
   model=null;
   $('loading').hidden=true;
 }
+// Photo-entry perf marks (shared with interior.js via window.__wolamPerf).
+function startPerf(name){
+  const perf=window.__wolamPerf={marks:{},start:performance.now()};
+  perf.marks[name]=0;
+  return perf;
+}
+function perfMark(name){
+  const perf=window.__wolamPerf;
+  if(perf)perf.marks[name]=Math.round((performance.now()-perf.start)*10)/10;
+}
 function loadingFrame(){
   if(document.hidden)return Promise.resolve();
+  // One rAF is enough for the loading indicator to paint before the
+  // synchronous scene build blocks the main thread.
   return new Promise(resolve=>{
     let frame;
     function finish(){
@@ -199,7 +211,7 @@ function loadingFrame(){
       resolve();
     }
     const fallback=setTimeout(finish,100);
-    frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(finish)});
+    frame=requestAnimationFrame(finish);
   });
 }
 function sceneFailure(name,error){
@@ -214,10 +226,12 @@ async function loadScene(name,init){
   loading.querySelector('span').textContent=name==='site'
     ?'3D 단지를 불러오고 있습니다':'실내 모델을 불러오고 있습니다';
   loading.hidden=false;
+  if(name==='interior')startPerf('enter');
   wolamBoot.preload(name);
   try{
     const scene=name==='site'?import('./site.js'):import('./interior.js');
     const [mod]=await Promise.all([scene,loadingFrame()]);
+    perfMark('module-loaded');
     if(isCurrent()){
       mod.configureTerrain(lowerRoad);
       await init(mod,isCurrent);
@@ -372,8 +386,19 @@ function overviewUI(value){
   overview=value;setTool('overview',overview?'footprints':'box',overview,overview?'실내로 돌아가기':'세대 전체 보기');
   document.querySelector('.tour-note').textContent=value?'드래그로 회전 · 바닥을 눌러 실내로 이동':'드래그로 시선 회전 · 바닥을 누르거나 방향키로 이동';
 }
+let miniFrame=0, miniName=null;
 function drawMini(name){
-  $('minimap').innerHTML=planSVG(type,name==='냉장고장'?'주방':name,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+  // Defer the minimap SVG build off the photo-entry critical path and
+  // coalesce rapid room changes into one draw.
+  miniName=name;
+  if(miniFrame)return;
+  const draw=()=>{
+    miniFrame=0;
+    if(miniName==null)return;
+    const target=miniName;miniName=null;
+    $('minimap').innerHTML=planSVG(type,target==='냉장고장'?'주방':target,{...options,mirrored:flipped()}).replaceAll('plan-','mini-');
+  };
+  miniFrame=document.hidden?setTimeout(draw,50):requestAnimationFrame(draw);
 }
 function activeRoom(name){
   room=name;
@@ -406,8 +431,10 @@ function buildInterior(start, previousView, wasOverview=false){
   model=interiorModule.createInterior(container,{
     type,dong:selected?dong:sample[0],floor:selected?floor:10,ho:selected?number():sample[1],
     onRoomChange:activeRoom,mirrored:flipped(),options,motion,photo,lowerRoad,
-    quality:renderControls.quality,onPerformance:renderControls.onPerformance
+    quality:renderControls.quality,onPerformance:renderControls.onPerformance,
+    initialFurniture:furniture,initialFan:fan,initialNight:night
   },interiorSession);
+  perfMark('built');
   renderControls.sync();
   $('rooms').innerHTML=model.rooms.map(({name})=>{
     const label=name==='발코니'?'세탁실':options.merged&&name==='침실2'?'침실2·3':name;
@@ -461,9 +488,13 @@ clicked('indoorName',()=>navigate('plan'));
 clicked('collapse',()=>setMiniClosed(!$('mini').classList.contains('closed')));
 clicked('overview',()=>{overviewUI(!overview);model?.setOverview(overview)});
 clicked('light',()=>setNight(!night));
+let fanSynced=null;
 function syncFan(){
   const installed=options.fanInstalled;
   if(!installed)fan=false;
+  const key=`${installed}/${fan}/${Boolean(model)}`;
+  if(key===fanSynced)return;
+  fanSynced=key;
   $('fan').disabled=!installed;
   model?.setFan(fan);
   setTool('fan','fan',fan,installed?(fan?'실링팬 끄기':'실링팬 켜기'):'거실 옵션에서 실링팬 설치');
